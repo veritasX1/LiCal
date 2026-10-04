@@ -1,0 +1,114 @@
+package io.github.veritasx1.lical
+
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.setValue
+import org.json.JSONArray
+import org.json.JSONObject
+import java.io.File
+import java.time.LocalDate
+import java.time.LocalDateTime
+import java.time.format.DateTimeFormatter
+
+data class CalendarInfo(val id: String, val name: String, val color: String, val visible: Boolean = true)
+
+/** Calendars and events on this phone: one JSON file in the app's private folder, the same format as
+ *  on Ubuntu (docs/DATA.md). Never in a cloud backup (res/xml/no_backup.xml). */
+class Store(private val file: File?) {
+    var calendars = DEFAULT_CALENDARS.toMutableList()
+        private set
+    var events = mutableListOf<Event>()
+        private set
+    /** Bumped on every change – the screens read it to redraw. */
+    var revision by mutableIntStateOf(0)
+        private set
+
+    init {
+        if (file != null && file.exists()) runCatching {
+            val data = JSONObject(file!!.readText())
+            data.optJSONArray("calendars")?.let { array -> calendars = (0 until array.length()).map { calendarFrom(array.getJSONObject(it)) }.toMutableList() }
+            data.optJSONArray("events")?.let { array -> events = (0 until array.length()).map { eventFrom(array.getJSONObject(it)) }.toMutableList() }
+        }
+    }
+
+    fun calendar(id: String) = calendars.firstOrNull { it.id == id }
+
+    fun occurrences(start: LocalDate, end: LocalDate): List<Occurrence> {
+        val shown = calendars.filter { it.visible }.map { it.id }.toSet()
+        return Rules.occurrences(events.filter { it.calendar in shown }, start, end)
+    }
+
+    fun replaceAll(newEvents: List<Event>) {
+        events = newEvents.toMutableList()
+        save()
+    }
+
+    fun setVisible(id: String, visible: Boolean) {
+        calendars = calendars.map { if (it.id == id) it.copy(visible = visible) else it }.toMutableList()
+        save()
+    }
+
+    fun save() {
+        revision++
+        val target = file ?: return
+        val data = JSONObject().put("version", 1)
+            .put("calendars", JSONArray(calendars.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("visible", it.visible) }))
+            .put("events", JSONArray(events.map(::eventJson)))
+        target.parentFile?.mkdirs()
+        val temporary = File(target.parentFile, target.name + ".tmp")
+        temporary.writeText(data.toString(1))
+        temporary.renameTo(target)
+    }
+
+    companion object {
+        val DEFAULT_CALENDARS = listOf(CalendarInfo("privat", "Privat", "blue"), CalendarInfo("arbeit", "Arbeit", "orange"), CalendarInfo("familie", "Familie", "green"))
+
+        fun calendarFrom(json: JSONObject) = CalendarInfo(json.getString("id"), json.optString("name"), json.optString("color", "blue"), json.optBoolean("visible", true))
+
+        fun eventFrom(json: JSONObject) = Event(
+            id = json.getString("id"), calendar = json.optString("calendar"), title = json.optString("title"),
+            allDay = json.optBoolean("allDay"), start = json.getString("start"), end = json.optString("end", json.getString("start")),
+            location = json.optString("location"), notes = json.optString("notes"),
+            rrule = json.optString("rrule").ifEmpty { null },
+            exdates = json.optJSONArray("exdates")?.let { array -> (0 until array.length()).map { array.getString(it) } } ?: emptyList(),
+        )
+
+        fun eventJson(event: Event): JSONObject = JSONObject().put("id", event.id).put("calendar", event.calendar).put("title", event.title)
+            .put("allDay", event.allDay).put("start", event.start).put("end", event.end).apply {
+                if (event.location.isNotEmpty()) put("location", event.location)
+                if (event.notes.isNotEmpty()) put("notes", event.notes)
+                event.rrule?.let { put("rrule", it) }
+                if (event.exdates.isNotEmpty()) put("exdates", JSONArray(event.exdates))
+            }
+
+        /** Examples around today for pictures and tests – the same as store.demo_events on Ubuntu. */
+        fun demoEvents(today: LocalDate = LocalDate.now()): List<Event> {
+            val monday = today.minusDays((today.dayOfWeek.value - 1).toLong())
+            val format = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
+            fun d(offset: Long) = monday.plusDays(offset)
+            fun at(day: LocalDate, hour: Int, minute: Int = 0) = LocalDateTime.of(day.year, day.month, day.dayOfMonth, hour, minute).format(format)
+            data class Item(val calendar: String, val title: String, val start: String, val end: String, val allDay: Boolean, val rrule: String?, val place: String)
+            val items = listOf(
+                Item("arbeit", "Jour fixe Team", at(d(0), 9), at(d(0), 10), false, "FREQ=WEEKLY;BYDAY=MO", "Besprechungsraum 2"),
+                Item("arbeit", "Review Release 2.2", at(d(1), 10), at(d(1), 11, 30), false, null, ""),
+                Item("arbeit", "Kundentermin Müller", at(d(1), 11), at(d(1), 12), false, null, "Köln"),
+                Item("privat", "Zahnarzt", at(d(2), 8, 30), at(d(2), 9, 15), false, null, "Dr. Weber"),
+                Item("arbeit", "Mittag mit Jens", at(d(2), 12, 30), at(d(2), 13, 30), false, null, ""),
+                Item("familie", "Elternabend", at(d(3), 19), at(d(3), 20, 30), false, null, "Grundschule"),
+                Item("privat", "Laufen", at(d(4), 7), at(d(4), 8), false, "FREQ=WEEKLY;BYDAY=TU,FR", ""),
+                Item("familie", "Kino mit Erika", at(d(5), 20), at(d(5), 22, 15), false, null, "Cinedom"),
+                Item("familie", "Erikas Geburtstag", Rules.stamp(d(9)), Rules.stamp(d(10)), true, "FREQ=YEARLY", ""),
+                Item("privat", "Urlaub Kreta", Rules.stamp(d(16)), Rules.stamp(d(23)), true, null, ""),
+                Item("arbeit", "Messe Köln", at(d(8), 9), at(d(10), 17), false, null, "Koelnmesse"),
+                Item("arbeit", "Sprint-Planung", at(d(14), 10), at(d(14), 12), false, "FREQ=WEEKLY;INTERVAL=2;BYDAY=MO", ""),
+                Item("privat", "Steuerberater", at(d(11), 16), at(d(11), 17), false, null, ""),
+                Item("familie", "Oma besuchen", at(d(6), 14), at(d(6), 17), false, null, ""),
+                Item("arbeit", "Tag der offenen Tür", Rules.stamp(d(-3)), Rules.stamp(d(-2)), true, null, ""),
+                Item("privat", "Wochenmarkt", at(d(5), 9), at(d(5), 10), false, "FREQ=WEEKLY;BYDAY=SA", ""),
+                Item("arbeit", "1:1 mit Sabine", at(d(3), 14), at(d(3), 14, 30), false, "FREQ=WEEKLY;BYDAY=TH", ""),
+                Item("arbeit", "Abgabe Konzept", Rules.stamp(d(4)), Rules.stamp(d(5)), true, null, ""),
+            )
+            return items.mapIndexed { index, item -> Event("demo$index", item.calendar, item.title, item.allDay, item.start, item.end, item.place, rrule = item.rrule) }
+        }
+    }
+}

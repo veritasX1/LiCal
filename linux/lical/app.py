@@ -36,4 +36,15 @@ class Application(Adw.Application):
 
 
 def main():
-    return Application().run(sys.argv)
+    """LICAL_DEMO=1: a look with example events in a temporary folder – real data stays untouched."""
+    import os
+    store = None
+    if os.environ.get("LICAL_DEMO") == "1":
+        import tempfile
+        from datetime import date
+        from .store import demo_events
+        store = Store(Path(tempfile.mkdtemp(prefix="lical-demo-")) / "kalender.json")
+        store.events = demo_events(date.today())
+        store.save()
+        return Application(store, application_id=APP_ID + ".Demo").run(sys.argv[:1])
+    return Application(store).run(sys.argv)
