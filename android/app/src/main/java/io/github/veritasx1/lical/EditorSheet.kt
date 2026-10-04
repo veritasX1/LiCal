@@ -72,6 +72,15 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
     val changed = draft != request.event || request.isNew
     // A read-only calendar (holidays): the event is shown, not changed.
     val readOnly = !request.isNew && store.isReadOnly(request.event.calendar)
+    val lock = if (readOnly) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } } } } else Modifier
+    var sharing by remember(request) { mutableStateOf(false) }
+    var scanning by remember(request) { mutableStateOf(false) }
+    var scanHint by remember(request) { mutableStateOf<String?>(null) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val camera = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        if (granted) scanning = true else scanHint = "LiCal darf die Kamera nicht benutzen – in den Einstellungen erlauben."
+    }
     val groupBackground = if (colors.dark) Color(0xFF1C1C1E) else Color.White
     val sheetBackground = if (colors.dark) Color(0xFF000000) else Color(0xFFF2F2F7)
 
@@ -96,8 +105,21 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 if (readOnly) Spacer(Modifier.size(48.dp)) else CircleButton("Sichern", colors.red, Color.White, check = true) { save() }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.ime).padding(horizontal = 16.dp)
-                .then(if (readOnly) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } } } } else Modifier)) {
-                Group(groupBackground) {
+                ) {
+                // A passed-on event (card b483dadf): fill the new event from its QR code.
+                if (request.isNew) {
+                    Group(groupBackground) {
+                        BasicText("Aus QR-Code übernehmen", style = style(17f, 400, colors.red), modifier = Modifier.fillMaxWidth().clickable {
+                            scanHint = null
+                            if (androidx.core.content.ContextCompat.checkSelfPermission(context, android.Manifest.permission.CAMERA) ==
+                                android.content.pm.PackageManager.PERMISSION_GRANTED) scanning = true
+                            else camera.launch(android.Manifest.permission.CAMERA)
+                        }.padding(14.dp))
+                    }
+                    scanHint?.let { BasicText(it, style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 16.dp, top = 6.dp)) }
+                    Spacer(Modifier.height(18.dp))
+                }
+                Group(groupBackground, lock) {
                     BasicTextField(draft.title, { draft = draft.copy(title = it) }, textStyle = style(22f, 700, colors.label),
                         cursorBrush = SolidColor(colors.red), modifier = Modifier.fillMaxWidth().padding(14.dp)
                             .focusRequester(titleFocus).semantics { contentDescription = "Titel" },
@@ -108,7 +130,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                         decorationBox = { inner -> if (draft.location.isEmpty()) BasicText("Ort oder Videoanruf", style = style(17f, 400, colors.tertiary)); inner() })
                 }
                 Spacer(Modifier.height(18.dp))
-                Group(groupBackground) {
+                Group(groupBackground, lock) {
                     val start = Rules.parse(draft.start)
                     val endDay = Editing.lastDay(draft)
                     val endTime = Rules.parse(draft.end).at.toLocalTime()
@@ -147,7 +169,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 // Absence with a deputy (card 471febc2): Urlaub, Krank … – all-day, quick lengths. Only in
                 // LiCal's own calendars: Google and other phone calendars have no field for it (it would be lost).
                 if (!draft.calendar.startsWith(DEVICE)) Spacer(Modifier.height(18.dp))
-                if (!draft.calendar.startsWith(DEVICE)) Group(groupBackground) {
+                if (!draft.calendar.startsWith(DEVICE)) Group(groupBackground, lock) {
                     val labels = listOf("Keine") + Editing.ABSENCES.map { it.label }
                     MenuRow("Abwesenheit", if (draft.absence == null) "Keine" else Editing.absenceLabel(draft.absence), labels, enabled = !readOnly) { index ->
                         draft = Editing.setAbsence(draft, if (index == 0) null else Editing.ABSENCES[index - 1].key)
@@ -175,29 +197,47 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 if (series?.rrule != null && !request.isNew) BasicText("Änderungen gelten für alle Termine dieser Serie.",
                     style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 16.dp, top = 6.dp))
                 Spacer(Modifier.height(18.dp))
-                Group(groupBackground) {
+                Group(groupBackground, lock) {
                     val calendar = store.calendar(draft.calendar)
                     val choices = store.writableCalendars()
                     MenuRow("Kalender", calendar?.name ?: "", choices.map { it.name }, dot = colors.system(calendar?.color ?: "blue"),
                         dots = choices.map { colors.system(it.color) }, enabled = !readOnly) { index -> draft = draft.copy(calendar = choices[index].id) }
                 }
                 Spacer(Modifier.height(18.dp))
-                Group(groupBackground) {
+                Group(groupBackground, lock) {
                     BasicTextField(draft.notes, { draft = draft.copy(notes = it) }, textStyle = style(17f, 400, colors.label),
                         cursorBrush = SolidColor(colors.red), modifier = Modifier.fillMaxWidth().height(110.dp).padding(14.dp),
                         decorationBox = { inner -> if (draft.notes.isEmpty()) BasicText("Notizen", style = style(17f, 400, colors.tertiary)); inner() })
                 }
                 if (readOnly) BasicText("Dieser Kalender kann nur gelesen werden.", style = style(13f, 400, colors.secondary),
                     modifier = Modifier.padding(start = 16.dp, top = 10.dp))
-                if (!request.isNew && !readOnly) {
+                if (!request.isNew) {
                     Spacer(Modifier.height(18.dp))
                     Group(groupBackground) {
+                        BasicText("Als QR-Code teilen", style = style(17f, 400, colors.red), modifier = Modifier.fillMaxWidth().clickable { sharing = true }.padding(14.dp))
+                    }
+                }
+                if (!request.isNew && !readOnly) {
+                    Spacer(Modifier.height(18.dp))
+                    Group(groupBackground, lock) {
                         BasicText("Termin löschen", style = style(17f, 500, colors.red).copy(textAlign = TextAlign.Center),
                             modifier = Modifier.fillMaxWidth().clickable { confirmDelete = true }.padding(14.dp))
                     }
                 }
                 Spacer(Modifier.height(40.dp))
                 Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars))
+            }
+        }
+        if (sharing) QrShareSheet(series ?: draft) { sharing = false }
+        if (scanning) QrScanner { text ->
+            scanning = false
+            val found = text?.let { Ics.fromIcs(it) }
+            if (found != null) {
+                draft = draft.copy(title = found.title, allDay = found.allDay, start = found.start, end = found.end, location = found.location,
+                    notes = found.notes, rrule = found.rrule, exdates = emptyList())
+                scanHint = "Termin übernommen – prüfen und mit ✓ sichern."
+            } else if (text != null) {
+                scanHint = "In diesem QR-Code steht kein Termin."
             }
         }
         if (confirmDiscard) ActionSheet(listOf("Änderungen verwerfen" to true), onCancel = { confirmDiscard = false }) { onClose(null) }
@@ -215,8 +255,8 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
 private fun dateText(day: LocalDate) = "${day.dayOfMonth}. ${MONTHS[day.monthValue - 1].take(3)}${if (MONTHS[day.monthValue - 1].length > 3) "." else ""} ${day.year}"
 
 @Composable
-private fun Group(background: Color, content: @Composable ColumnScope.() -> Unit) {
-    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(background), content = content)
+private fun Group(background: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(background).then(modifier), content = content)
 }
 
 @Composable

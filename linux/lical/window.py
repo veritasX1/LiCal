@@ -493,12 +493,20 @@ class CalendarWindow(Adw.ApplicationWindow):
             mark = "✓ " if calendar["id"] == item.get("calendar") else "    "
             entry(mark + calendar["name"], lambda calendar=calendar: self.set_calendar(item, calendar["id"]))
         box.append(Gtk.Separator())
+        entry("Als QR-Code teilen …", lambda: self.share_event(item["id"]))
         entry("Löschen", lambda: self.delete_occurrence(item["id"], item["start"]), "lical-delete")
         popover.set_parent(widget)
         popover.set_pointing_to(Gdk.Rectangle(x=int(x), y=int(y), width=1, height=1))
         popover.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() and False))
         popover.popup()
         self.context_popover = popover
+
+    def share_event(self, event_id):
+        """The event (a repeating one as its series) as a QR code – see share.py."""
+        from .share import show_qr
+        series = next((event for event in self.store.events if event["id"] == event_id), None)
+        if series is not None:
+            self.share_dialog = show_qr(self, series)
 
     def on_right_click(self, gesture, widget, view, x, y):
         if widget is view:

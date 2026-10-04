@@ -4,6 +4,9 @@
     <!-- The phone's calendars (Google via DAVx⁵ …) – asked only when the user turns them on. -->
     <uses-permission android:name="android.permission.READ_CALENDAR" />
     <uses-permission android:name="android.permission.WRITE_CALENDAR" />
+    <!-- Reading a passed-on event's QR code – asked only when "Aus QR-Code übernehmen" is tapped. -->
+    <uses-permission android:name="android.permission.CAMERA" />
+    <uses-feature android:name="android.hardware.camera" android:required="false" />
 
     <application
         android:allowBackup="false"

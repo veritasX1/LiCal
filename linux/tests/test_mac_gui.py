@@ -52,6 +52,14 @@ def shot(widget, name):
             return
 
 
+def walk(widget):
+    yield widget
+    child = widget.get_first_child()
+    while child is not None:
+        yield from walk(child)
+        child = child.get_next_sibling()
+
+
 class Test(app_module.Application):
     def do_activate(self):
         try:
@@ -221,6 +229,25 @@ class Test(app_module.Application):
         inspector.absence.set_selected(0)
         assert "absence" not in store.events[0] and "deputy" not in store.events[0], store.events[0]
         inspector.popdown()
+
+        # Pass an event on as a QR code (card b483dadf): only this event, notes only on request.
+        from lical import ics
+        share_me = {"id": "qr1", "calendar": "arbeit", "title": "Zahnarzt", "allDay": False, "start": f"{saturday}T08:30",
+                    "end": f"{saturday}T09:15", "location": "Dr. Weber, Köln", "notes": "Privat: Krone", "absence": "abwesend", "deputy": "Jens"}
+        store.put(share_me)
+        window.share_event("qr1")
+        settle(0.4)
+        dialog = window.share_dialog
+        assert ics.from_ics(dialog.text) == {"title": "Zahnarzt", "allDay": False, "start": f"{saturday}T08:30",
+                                             "end": f"{saturday}T09:15", "location": "Dr. Weber, Köln"}, dialog.text
+        assert "Krone" not in dialog.text and "Jens" not in dialog.text and "qr1" not in dialog.text and "arbeit" not in dialog.text
+        if SHOTS:
+            shot(dialog, "qr-teilen.png")
+        switch = [w for w in walk(dialog) if isinstance(w, Gtk.Switch)][0]
+        switch.set_active(True)
+        assert ics.from_ics(dialog.text)["notes"] == "Privat: Krone"
+        dialog.close()
+        settle(0.2)
         if SHOTS:
             window.go_to(date.today())
             shot(window, "monat.png")

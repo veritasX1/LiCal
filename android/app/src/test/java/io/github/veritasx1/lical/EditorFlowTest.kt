@@ -12,6 +12,7 @@ import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import androidx.compose.ui.test.performScrollTo
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -48,8 +49,9 @@ class EditorFlowTest {
         // Start time: open the wheel and pick 11 o'clock.
         compose.onNodeWithContentDescription("Beginn Uhrzeit 09:00").performClick()
         compose.onAllNodesWithText("11").onLast().performClick()  // the wheel (the week strip may show an 11 too)
-        compose.onAllNodesWithText("Kalender").onLast().performClick()  // the editor's row (the toolbar has one too)
-        compose.onAllNodesWithText("Familie")[0].performClick()
+        compose.onNodeWithText("Aus QR-Code übernehmen").assertExists()  // card b483dadf: only for a new event
+        compose.onAllNodesWithText("Kalender").onLast().performScrollTo().performClick()  // the editor's row (the toolbar has one too)
+        compose.onAllNodesWithText("Familie")[0].performScrollTo().performClick()
         shot("blatt-neu")
         compose.onNodeWithContentDescription("Sichern").performClick()
         compose.waitForIdle()
@@ -66,6 +68,14 @@ class EditorFlowTest {
         compose.onNodeWithText("Termin bearbeiten").assertExists()
         shot("blatt-bearbeiten")
         compose.onNodeWithText("Ganztägig").assertExists()
+        // Pass it on as a QR code (card b483dadf).
+        compose.onNodeWithText("Aus QR-Code übernehmen").assertDoesNotExist()
+        compose.onNodeWithText("Als QR-Code teilen").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("QR-Code des Termins").assertExists()
+        compose.onNodeWithText("Notizen mitgeben").assertExists()
+        shot("qr-teilen")
+        compose.onNodeWithText("Fertig").performClick()
+        compose.onNodeWithContentDescription("QR-Code des Termins").assertDoesNotExist()
         store.put(store.events.first().copy(rrule = "FREQ=DAILY"))  // make it a series (as if chosen under "Wiederholen")
         compose.onNodeWithContentDescription("Abbrechen").performClick()
         compose.waitForIdle()

@@ -60,6 +60,9 @@ android {
             it.systemProperty("lical.cases", rootProject.file("../shared/cases").absolutePath)
             // Pictures: ./gradlew testDebugUnitTest --tests '*ShotTest*' -Pshots=/folder
             (project.findProperty("shots") as String?)?.let { folder -> it.systemProperty("lical.shots", folder) }
+            // A QR code drawn by Ubuntu (test_mac_gui.py --shots): -Pqrpng=/folder/qr-code.png
+            (project.findProperty("qrpng") as String?)?.let { file -> it.systemProperty("lical.qrpng", file) }
+            (project.findProperty("qrtitle") as String?)?.let { title -> it.systemProperty("lical.qrtitle", title) }
         }
     }
 
@@ -77,6 +80,13 @@ dependencies {
     implementation("androidx.compose.ui:ui")
     implementation("androidx.compose.ui:ui-graphics")
     implementation("androidx.compose.foundation:foundation")
+    // QR codes (card b483dadf): ZXing draws and reads them, CameraX for the camera – all on the phone.
+    implementation("com.google.zxing:core:3.5.3")
+    val cameraxVersion = "1.4.0"
+    implementation("androidx.camera:camera-core:$cameraxVersion")
+    implementation("androidx.camera:camera-camera2:$cameraxVersion")
+    implementation("androidx.camera:camera-lifecycle:$cameraxVersion")
+    implementation("androidx.camera:camera-view:$cameraxVersion")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.robolectric:robolectric:4.13")
     testImplementation("io.github.takahirom.roborazzi:roborazzi:1.32.2")
