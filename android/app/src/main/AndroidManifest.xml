@@ -66,6 +66,17 @@
                 <data android:mimeType="text/calendar" />
             </intent-filter>
         </activity>
+        <!-- "LiCal – Datum": Apple's calendar icon with today's date as a 1×1 widget. -->
+        <receiver android:name=".DateWidget" android:exported="false" android:label="@string/date_widget_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/date_widget_info" />
+        </receiver>
         <receiver android:name=".AlertReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="io.github.veritasx1.lical.RING" />

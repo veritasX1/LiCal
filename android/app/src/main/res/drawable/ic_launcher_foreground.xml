@@ -1,10 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Placeholder in the spirit of Apple's calendar icon: a red weekday line over a calendar grid
-     (the final icon is its own card). 108 dp canvas, content inside the 66 dp safe zone. -->
+<!-- LiCal's app icon in the look of Apple's calendar icon (white face, red weekday line, black below).
+     Android's launcher cannot show today's date on an app icon – the widget "LiCal – Datum" does that.
+     108 dp canvas, content inside the 66 dp safe zone. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
-    <path android:fillColor="#FF3B30" android:pathData="M40,33h28a3,3 0 0 1 0,6h-28a3,3 0 0 1 0,-6z" />
-    <path android:fillColor="#1C1C1E"
-        android:pathData="M36,47a3,3 0 1 1 0,0.01zM48,47a3,3 0 1 1 0,0.01zM60,47a3,3 0 1 1 0,0.01zM72,47a3,3 0 1 1 0,0.01zM36,59a3,3 0 1 1 0,0.01zM48,59a3,3 0 1 1 0,0.01zM72,59a3,3 0 1 1 0,0.01zM36,71a3,3 0 1 1 0,0.01zM48,71a3,3 0 1 1 0,0.01zM60,71a3,3 0 1 1 0,0.01zM72,71a3,3 0 1 1 0,0.01z" />
-    <path android:fillColor="#FF3B30" android:pathData="M60,52.5a6.5,6.5 0 1 1 0,13a6.5,6.5 0 1 1 0,-13z" />
+    <!-- weekday line, bold red like "So." -->
+    <path android:fillColor="#FF3B30" android:pathData="M44,30.5h20a3.5,3.5 0 0 1 0,7h-20a3.5,3.5 0 0 1 0,-7z" />
+    <!-- the month's days, black; today in red -->
+    <path android:fillColor="#000000"
+        android:pathData="M37,48m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M49,48m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M61,48m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M73,48m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M37,60m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M49,60m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M73,60m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M37,72m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M49,72m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M61,72m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0M73,72m-3.6,0a3.6,3.6 0 1 0 7.2,0a3.6,3.6 0 1 0 -7.2,0" />
+    <path android:fillColor="#FF3B30" android:pathData="M61,60m-5.2,0a5.2,5.2 0 1 0 10.4,0a5.2,5.2 0 1 0 -10.4,0" />
 </vector>

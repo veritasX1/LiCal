@@ -236,6 +236,14 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                     }
                 }
                 HolidaysGroup(store, card)
+                // The launcher cannot change app icons daily: the date as a widget instead (Apple's icon look).
+                val context = androidx.compose.ui.platform.LocalContext.current
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).clip(RoundedCornerShape(12.dp)).background(card)
+                    .clickable { DateWidget.pin(context) }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                    BasicText("Datum auf den Startbildschirm", style = style(17f, 400, colors.red))
+                    BasicText("Apples Kalender-Symbol mit dem heutigen Datum – wechselt um Mitternacht.",
+                        style = style(13f, 400, colors.secondary), modifier = Modifier.padding(top = 2.dp))
+                }
                 // Settings (iOS: Settings › Kalender): default calendar, time zone support.
                 var defaultOpen by remember { mutableStateOf(false) }
                 val writable = store.writableCalendars()
