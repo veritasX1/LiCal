@@ -24,7 +24,8 @@ def load_css():
 
 class Application(Adw.Application):
     def __init__(self, store=None, application_id=APP_ID):
-        super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
+        # HANDLES_OPEN: LiCal as the computer's calendar app opens .ics files (invitations, downloads).
+        super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.HANDLES_OPEN)
         self.store = store
         self.new_event = "--neuer-termin" in sys.argv
         self.open_day = None
@@ -40,6 +41,18 @@ class Application(Adw.Application):
         except ValueError:
             return
         self.activate()
+
+    def do_open(self, files, _count, _hint):
+        """Like double-clicking an .ics file on the Mac: asks before adding (one event per file)."""
+        self.activate()
+        window = self.get_active_window()
+        for file in files:
+            try:
+                ok, data, _tag = file.load_contents(None)
+                text = data[:512 * 1024].decode("utf-8", "replace") if ok else ""
+            except GLib.Error:
+                text = ""
+            window.ask_import(text, file.get_basename() or "Datei")
 
     def do_activate(self):
         window = self.get_active_window()

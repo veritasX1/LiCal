@@ -552,6 +552,46 @@ class CalendarWindow(Adw.ApplicationWindow):
         popover.popup()
         self.context_popover = popover
 
+    def ask_import(self, text, name):
+        """An .ics file: "Termin hinzufügen?" with its title and time and the calendar to put it in."""
+        from . import ics
+        found = ics.from_ics(text)
+        if found is None:
+            dialog = Adw.AlertDialog(heading="Kein Termin gefunden", body=f"In „{name}“ steht kein Termin, den LiCal lesen kann.")
+            dialog.add_response("ok", "OK")
+            dialog.present(self)
+            self.import_dialog = dialog
+            return dialog
+        first = rules.parse(found["start"])
+        day = first.date() if isinstance(first, datetime) else first
+        when = f"{theme.WEEKDAYS_LONG[day.weekday()]}, {day.day}. {theme.MONTHS[day.month - 1]} {day.year}"
+        when += ", ganztägig" if found["allDay"] else f", {first:%H:%M}–{rules.parse(found['end']):%H:%M} Uhr"
+        body = when + (f"\n{found['location']}" if found.get("location") else "")
+        dialog = Adw.AlertDialog(heading=f"„{found['title']}“ hinzufügen?", body=body)
+        calendars = Gtk.DropDown.new_from_strings([calendar["name"] for calendar in self.store.calendars])
+        visible = [i for i, calendar in enumerate(self.store.calendars) if calendar.get("visible", True)]
+        calendars.set_selected(visible[0] if visible else 0)
+        calendars.set_halign(Gtk.Align.CENTER)
+        dialog.set_extra_child(calendars)
+        dialog.add_response("cancel", "Abbrechen")
+        dialog.add_response("add", "Hinzufügen")
+        dialog.set_response_appearance("add", Adw.ResponseAppearance.SUGGESTED)
+        dialog.set_default_response("add")
+        dialog.set_close_response("cancel")
+
+        def answer(_dialog, response):
+            if response != "add":
+                return
+            event = dict(found, id=uuid.uuid4().hex, calendar=self.store.calendars[calendars.get_selected()]["id"])
+            self.store.put(event)
+            self.set_mode("day")
+            self.go_to(day)
+        dialog.connect("response", answer)
+        dialog.present(self)
+        self.import_dialog = dialog
+        self.import_calendars = calendars
+        return dialog
+
     def show_print(self):
         from .printing import show_print
         self.print_dialog = show_print(self)

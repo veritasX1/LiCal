@@ -399,6 +399,26 @@ class Test(app_module.Application):
         dialog.close()
         settle(0.2)
 
+        # LiCal as the calendar app: an .ics file asks first, then lands in the chosen calendar.
+        count = len(store.events)
+        invite = "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Elternabend\r\nDTSTART:20261022T190000\r\nDTEND:20261022T203000\r\nLOCATION:Schule\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+        dialog = window.ask_import(invite, "einladung.ics")
+        settle(0.3)
+        assert "Elternabend" in dialog.get_heading() and "19:00–20:30" in dialog.get_body() and len(store.events) == count
+        if SHOTS:
+            shot(window, "ics-oeffnen.png")
+        window.import_calendars.set_selected(2)  # Familie
+        dialog.emit("response", "add")
+        dialog.close()
+        settle(0.3)
+        added = store.events[-1]
+        assert (added["title"], added["start"], added["calendar"]) == ("Elternabend", "2026-10-22T19:00", "familie"), added
+        assert window.mode == "day" and window.day == date(2026, 10, 22)
+        bad = window.ask_import("kein Kalender", "notiz.txt")
+        assert bad.get_heading() == "Kein Termin gefunden" and len(store.events) == count + 1
+        bad.close()
+        settle(0.2)
+
         # A clicked notification opens LiCal on that day (lical --tag, also into an open window).
         key(Gdk.KEY_3, CTRL)
         self.activate_action("tag", GLib.Variant("s", (saturday + timedelta(days=3)).isoformat()))
