@@ -1,5 +1,5 @@
-"""LiCal's icon like Apple's Calendar: a white rounded square with today's weekday in red and the day
-of the month large below it. Rewritten at every start and by a daily timer (install.sh), so the
+"""LiCal's icon like Apple's Calendar: a white squircle with today's weekday bold in red and the day
+of the month very large below it. Rewritten at every start and by a daily timer (install.sh), so the
 launcher always shows today."""
 
 import subprocess
@@ -8,26 +8,44 @@ from pathlib import Path
 import os
 
 APP_ID = "io.github.veritasx1.LiCal"
-WEEKDAYS = ("MO", "DI", "MI", "DO", "FR", "SA", "SO")
+# As Apple writes it on the German icon: the weekday short, in title case ("So.", "Mo."), bold and red.
+WEEKDAYS = ("Mo.", "Di.", "Mi.", "Do.", "Fr.", "Sa.", "So.")
+
+
+def squircle(x, y, size, exponent=5.0, steps=96):
+    """Apple's continuous corners: a superellipse |x|^n + |y|^n = 1 instead of a rounded rectangle."""
+    import math
+    half = size / 2
+    points = []
+    for step in range(steps):
+        angle = 2 * math.pi * step / steps
+        c, s = math.cos(angle), math.sin(angle)
+        px = half * math.copysign(abs(c) ** (2 / exponent), c)
+        py = half * math.copysign(abs(s) ** (2 / exponent), s)
+        points.append(f"{x + half + px:.1f},{y + half + py:.1f}")
+    return "M" + " L".join(points) + " Z"
 
 
 def svg(day=None):
+    """Like Apple's Calendar icon (macOS 26): white face, the weekday bold in red on top, the day of the
+    month very large and black below it – today's date, renewed every day."""
     day = day or date.today()
+    face = squircle(40, 40, 432)
     return f"""<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
   <defs>
     <linearGradient id="face" x1="0" y1="0" x2="0" y2="1">
       <stop offset="0" stop-color="#ffffff"/>
-      <stop offset="1" stop-color="#f1f1f4"/>
+      <stop offset="1" stop-color="#ececef"/>
     </linearGradient>
     <filter id="shadow" x="-10%" y="-10%" width="120%" height="125%">
-      <feDropShadow dx="0" dy="6" stdDeviation="9" flood-color="#000000" flood-opacity="0.22"/>
+      <feDropShadow dx="0" dy="5" stdDeviation="8" flood-color="#000000" flood-opacity="0.24"/>
     </filter>
   </defs>
-  <rect x="40" y="36" width="432" height="432" rx="96" fill="url(#face)" filter="url(#shadow)"/>
-  <text x="256" y="168" text-anchor="middle" font-family="Inter, Ubuntu Sans, sans-serif" font-size="92" font-weight="600"
-        fill="#ff3b30" letter-spacing="2">{WEEKDAYS[day.weekday()]}</text>
-  <text x="256" y="388" text-anchor="middle" font-family="Inter, Ubuntu Sans, sans-serif" font-size="236" font-weight="300"
-        fill="#1c1c1e" letter-spacing="-8">{day.day}</text>
+  <path d="{face}" fill="url(#face)" filter="url(#shadow)"/>
+  <text x="256" y="170" text-anchor="middle" font-family="Inter, Inter Variable, Ubuntu Sans, sans-serif" font-size="98" font-weight="700"
+        fill="#ff3b30">{WEEKDAYS[day.weekday()]}</text>
+  <text x="256" y="408" text-anchor="middle" font-family="Inter, Inter Variable, Ubuntu Sans, sans-serif" font-size="276" font-weight="500"
+        fill="#000000" letter-spacing="-6">{day.day}</text>
 </svg>
 """
 
