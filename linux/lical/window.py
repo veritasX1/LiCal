@@ -12,6 +12,8 @@ from gi.repository import Adw, Gtk
 from . import rules, theme
 from .month_view import MonthView
 from .sidebar import Sidebar
+from .timeline_view import TimelineView
+from .year_view import YearView
 
 MODES = (("day", "Tag"), ("week", "Woche"), ("month", "Monat"), ("year", "Jahr"))
 
@@ -107,9 +109,18 @@ class CalendarWindow(Adw.ApplicationWindow):
         self.month_view.connect("day-selected", lambda _v, day: self.select_day(day))
         self.stack = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=120)
         self.stack.add_named(self.month_view, "month")
-        for key, label in MODES:
-            if key != "month":
-                self.stack.add_named(Gtk.Label(label=f"{label}: kommt als Nächstes", css_classes=["dim-label"]), key)
+        self.week_view = TimelineView(store, days=7)
+        self.day_view = TimelineView(store, days=1)
+        self.year_view = YearView(store)
+        for view in (self.week_view, self.day_view):
+            view.connect("day-selected", lambda _v, day: (self.go_to(day), self.set_mode("day")))
+        self.year_view.connect("day-activated", lambda _v, day: (self.go_to(day), self.set_mode("day")))
+        self.year_view.connect("month-activated", lambda _v, day: (self.go_to(day), self.set_mode("month")))
+        self.year_view.connect("year-changed", lambda _v, step: self.step(step))
+        self.month_view.connect("day-activated", lambda _v, day: (self.go_to(day), self.set_mode("day")))
+        self.stack.add_named(self.week_view, "week")
+        self.stack.add_named(self.day_view, "day")
+        self.stack.add_named(self.year_view, "year")
 
         content = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, css_classes=["lical-content"], hexpand=True)
         content.append(title_row)
@@ -164,8 +175,14 @@ class CalendarWindow(Adw.ApplicationWindow):
         month = theme.MONTHS[self.day.month - 1]
         if self.mode == "year":
             self.title.set_markup(f"<b>{self.day.year}</b>")
+        elif self.mode == "day":
+            self.title.set_markup(f"<b>{self.day.day}. {month}</b> {self.day.year}  "
+                                  f"<span size='60%' foreground='#8e8e93'>{theme.WEEKDAYS_LONG[self.day.weekday()]}</span>")
         else:
             self.title.set_markup(f"<b>{month}</b> {self.day.year}")
         self.month_view.show_month(self.day)
+        self.week_view.show_day(self.day)
+        self.day_view.show_day(self.day)
+        self.year_view.show_year(self.day.year)
         self.sidebar.mini.show(self.day)
         self.sidebar.refresh()

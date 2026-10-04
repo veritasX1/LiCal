@@ -60,6 +60,10 @@ class Shots(app_module.Application):
             for dark in (False, True):
                 Adw.StyleManager.get_default().set_color_scheme(Adw.ColorScheme.FORCE_DARK if dark else Adw.ColorScheme.FORCE_LIGHT)
                 for mode in MODES:
+                    if mode == "day":  # a busy day of the example week
+                        window.go_to(date.today() - __import__("datetime").timedelta(days=date.today().weekday() - 1))
+                    else:
+                        window.go_to(date.today())
                     window.set_mode(mode)
                     settle()
                     shot(window, f"{mode}{'-dunkel' if dark else ''}.png")
