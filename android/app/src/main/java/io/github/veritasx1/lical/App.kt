@@ -132,10 +132,13 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                 modeMenu = false
             }
             editing?.let { request ->
-                EditorSheet(store, request) {
-                    if (request.isNew) day = Rules.parse(store.event(request.event.id)?.start ?: request.event.start).date
+                EditorSheet(store, request) { saved ->
                     editing = null
-                    if (request.isNew && store.event(request.event.id) != null) screen = Screen.Day
+                    // A new event: show its day (also when it went to a phone calendar and got a new id there).
+                    if (request.isNew && saved != null) {
+                        day = Rules.parse(saved.start).date
+                        screen = Screen.Day
+                    }
                 }
             }
         }

@@ -99,10 +99,13 @@ private fun WeekRow(store: Store, row: WeekRowData, today: LocalDate, revision: 
         if (row.first) {
             // The month's name above its 1st, in the 1st's column (it may run on to the right).
             val column = inMonth.indexOfFirst { it }
-            Row(Modifier.fillMaxWidth().height(LABEL_HEIGHT).padding(top = 2.dp), verticalAlignment = Alignment.Bottom) {
-                if (column > 0) Spacer(Modifier.weight(column.toFloat()))
+            // Late in the week the name would run off the screen: then it ends at the right edge instead.
+            val atEnd = column >= 5
+            Row(Modifier.fillMaxWidth().height(LABEL_HEIGHT).padding(top = 2.dp, end = if (atEnd) 10.dp else 0.dp), verticalAlignment = Alignment.Bottom) {
+                if (column > 0 && !atEnd) Spacer(Modifier.weight(column.toFloat()))
+                if (atEnd) Spacer(Modifier.weight(1f))
                 BasicText(MONTHS[row.month.monthValue - 1], style = style(16f, 700, if (row.month == YearMonth.from(today)) colors.red else colors.label),
-                    softWrap = false, modifier = Modifier.weight((7 - column).toFloat()).padding(start = 8.dp))
+                    softWrap = false, maxLines = 1, modifier = if (atEnd) Modifier else Modifier.weight((7 - column).toFloat()).padding(start = 8.dp))
             }
         }
         Box(Modifier.fillMaxWidth().height(if (compact) COMPACT_ROW_HEIGHT else ROW_HEIGHT)) {

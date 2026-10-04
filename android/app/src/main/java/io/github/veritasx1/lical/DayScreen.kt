@@ -128,9 +128,9 @@ private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> U
     Column(Modifier.fillMaxSize()) {
         if (allDay.isNotEmpty()) {
             Row(Modifier.fillMaxWidth().padding(end = 10.dp, top = 4.dp, bottom = 4.dp)) {
-                BasicText("ganztägig", style = style(10.5f, 500, colors.secondary).copy(textAlign = TextAlign.End),
-                    modifier = Modifier.width(GUTTER - 8.dp).padding(top = 4.dp))
-                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                BasicText("ganztägig", style = style(9.5f, 500, colors.secondary).copy(textAlign = TextAlign.End), softWrap = false, maxLines = 1,
+                    modifier = Modifier.width(GUTTER - 4.dp).padding(top = 5.dp))
+                Column(Modifier.weight(1f).padding(start = 6.dp)) {
                     for (item in allDay) EventPill(item.title, colors.system(store.calendar(item.event.calendar)?.color ?: "blue"),
                         Modifier.fillMaxWidth().padding(bottom = 2.dp).clickable { onEvent(item) }, height = 22.dp, fontSize = 12f)
                 }

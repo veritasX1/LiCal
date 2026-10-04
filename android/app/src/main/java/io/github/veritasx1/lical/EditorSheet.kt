@@ -61,7 +61,7 @@ private enum class Picker { None, StartDate, StartTime, EndDate, EndTime }
  *  grouped cards – start/end as date and time pills that open a calendar or a time wheel inline,
  *  all-day, repeat, calendar, notes, and "Termin löschen" for an existing event. Saved only with ✓. */
 @Composable
-fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
+fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> Unit) {
     val colors = palette()
     val series = remember(request) { store.event(request.event.id) }
     var draft by remember(request) { mutableStateOf(if (request.isNew) request.event.copy(title = "") else request.event) }
@@ -78,8 +78,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
     fun save() {
         if (draft.title.isBlank()) draft = draft.copy(title = "Neuer Termin")
         val stored = if (series?.rrule != null && request.occurrenceStart != null) Editing.applyToSeries(series, request.occurrenceStart, draft) else draft
-        store.put(stored)
-        onClose()
+        onClose(store.put(stored))
     }
 
     // A new event: the keyboard opens for the title right away (like the iPhone).
@@ -90,7 +89,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
             // ✕  title  ✓
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 CircleButton("Abbrechen", if (colors.dark) Color(0xFF2C2C2E) else Color.White, colors.label) {
-                    if (changed && !request.isNew) confirmDiscard = true else onClose()
+                    if (changed && !request.isNew) confirmDiscard = true else onClose(null)
                 }
                 BasicText(if (request.isNew) "Neuer Termin" else if (readOnly) "Termin" else "Termin bearbeiten", style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center),
                     modifier = Modifier.weight(1f))
@@ -173,13 +172,13 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
                 Spacer(Modifier.windowInsetsPadding(WindowInsets.navigationBars))
             }
         }
-        if (confirmDiscard) ActionSheet(listOf("Änderungen verwerfen" to true), onCancel = { confirmDiscard = false }) { onClose() }
+        if (confirmDiscard) ActionSheet(listOf("Änderungen verwerfen" to true), onCancel = { confirmDiscard = false }) { onClose(null) }
         if (confirmDelete) {
             val repeating = series?.rrule != null && request.occurrenceStart != null
             val choices = if (repeating) listOf("Nur diesen Termin löschen" to true, "Alle Termine löschen" to true) else listOf("Termin löschen" to true)
             ActionSheet(choices, onCancel = { confirmDelete = false }) { index ->
                 if (repeating && index == 0) store.put(Editing.skipOccurrence(series!!, request.occurrenceStart!!)) else store.delete(request.event.id)
-                onClose()
+                onClose(null)
             }
         }
     }

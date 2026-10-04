@@ -35,8 +35,12 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     var deviceCalendars: List<DeviceCalendar> = emptyList()
         private set
 
+    /** Called once the phone's calendars may be read (start watching them for changes). */
+    var onDeviceAllowed: (() -> Unit)? = null
+
     fun refreshDevice() {
         deviceCalendars = device?.calendars() ?: emptyList()
+        if (device?.permitted() == true) onDeviceAllowed?.invoke()
         revision++
     }
 
@@ -74,19 +78,20 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     /** Add or replace an event (same id). */
     /** Add or replace an event – in LiCal's file or, for a phone calendar, in Android's calendar store
      *  (moving between the two deletes it on the old side). */
-    fun put(event: Event) {
+    fun put(event: Event): Event {
         val wasPhone = event.id.startsWith(DEVICE)
         val toPhone = event.calendar.startsWith(DEVICE)
         if (toPhone && device != null) {
             if (!wasPhone) events = events.filter { it.id != event.id }.toMutableList()
-            device.save(if (wasPhone) event else event.copy(id = "new"))
+            val id = device.save(if (wasPhone) event else event.copy(id = "new"))
             if (!wasPhone) save() else revision++
-            return
+            return event.copy(id = id)
         }
         if (wasPhone) device?.delete(event.id)
         val own = if (wasPhone) event.copy(id = java.util.UUID.randomUUID().toString().replace("-", "")) else event
         events = (events.filter { it.id != own.id } + own).toMutableList()
         save()
+        return own
     }
 
     fun delete(id: String) {
