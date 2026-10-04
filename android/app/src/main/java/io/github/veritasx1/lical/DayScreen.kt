@@ -32,7 +32,9 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.style.TextAlign
@@ -50,7 +52,7 @@ private const val DAYS_AROUND = 3650
  *  circle, today red), the date below it, all-day events, then the hours – swipe sideways for the next
  *  or previous day. */
 @Composable
-fun DayScreen(store: Store, day: LocalDate, onDay: (LocalDate) -> Unit) {
+fun DayScreen(store: Store, day: LocalDate, onEvent: (Occurrence) -> Unit = {}, onSlot: (LocalDate, Int) -> Unit = { _, _ -> }, onDay: (LocalDate) -> Unit) {
     val colors = palette()
     val origin = remember { LocalDate.now() }
     val pager = rememberPagerState(initialPage = DAYS_AROUND + ChronoUnit.DAYS.between(origin, day).toInt()) { 2 * DAYS_AROUND + 1 }
@@ -66,7 +68,8 @@ fun DayScreen(store: Store, day: LocalDate, onDay: (LocalDate) -> Unit) {
         BasicText("${WEEKDAYS_LONG[day.dayOfWeek.value - 1]}, ${day.dayOfMonth}. ${MONTHS[day.monthValue - 1]} ${day.year}",
             style = style(15f, 500, colors.label).copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
-            DayTimeline(store, origin.plusDays((page - DAYS_AROUND).toLong()))
+            val shown = origin.plusDays((page - DAYS_AROUND).toLong())
+            DayTimeline(store, shown, onEvent) { hour -> onSlot(shown, hour) }
         }
     }
 }
@@ -104,7 +107,7 @@ private fun WeekStrip(day: LocalDate, onDay: (LocalDate) -> Unit) {
 }
 
 @Composable
-private fun DayTimeline(store: Store, day: LocalDate) {
+private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> Unit, onSlot: (Int) -> Unit) {
     val colors = palette()
     val revision = store.revision
     val items = remember(day, revision) { store.occurrences(day, day.plusDays(1)) }
@@ -126,13 +129,16 @@ private fun DayTimeline(store: Store, day: LocalDate) {
         if (allDay.isNotEmpty()) {
             Column(Modifier.fillMaxWidth().padding(start = GUTTER, end = 12.dp, bottom = 6.dp)) {
                 for (item in allDay) EventPill(item.title, colors.system(store.calendar(item.event.calendar)?.color ?: "blue"),
-                    Modifier.fillMaxWidth().padding(bottom = 3.dp), height = 24.dp, fontSize = 13f)
+                    Modifier.fillMaxWidth().padding(bottom = 3.dp).clickable { onEvent(item) }, height = 24.dp, fontSize = 13f)
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
         BoxWithConstraints(Modifier.fillMaxSize().verticalScroll(scroll)) {
             val width = maxWidth
-            Box(Modifier.fillMaxWidth().height(HOUR * 24 + 16.dp)) {
+            // Long press on a free hour: a new event there (like the iPhone).
+            Box(Modifier.fillMaxWidth().height(HOUR * 24 + 16.dp).pointerInput(day) {
+                detectTapGestures(onLongPress = { offset -> onSlot(((offset.y - 8.dp.toPx()) / HOUR.toPx()).toInt().coerceIn(0, 23)) })
+            }) {
                 Canvas(Modifier.fillMaxSize()) {
                     val hour = HOUR.toPx()
                     for (h in 1 until 24) {
@@ -154,7 +160,7 @@ private fun DayTimeline(store: Store, day: LocalDate) {
                     val top = 8.dp + HOUR * (block.top / 60f) + 1.dp
                     val height = maxOf(18.dp, HOUR * ((block.bottom - block.top) / 60f) - 2.dp)
                     Box(Modifier.offset(x = left, y = top).width(area / block.columns - 2.dp).height(height)
-                        .clip(RoundedCornerShape(6.dp)).background(colors.eventFill(color))) {
+                        .clip(RoundedCornerShape(6.dp)).background(colors.eventFill(color)).clickable { onEvent(item) }) {
                         Box(Modifier.width(4.dp).fillMaxSize().background(color))
                         Column(Modifier.padding(start = 9.dp, top = 3.dp, end = 4.dp)) {
                             BasicText(item.title, style = style(13f, 600, colors.eventText(color)), maxLines = 1, overflow = TextOverflow.Ellipsis)

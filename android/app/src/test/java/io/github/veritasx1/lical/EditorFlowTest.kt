@@ -1,0 +1,97 @@
+package io.github.veritasx1.lical
+
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
+import androidx.compose.ui.test.onLast
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextReplacement
+import com.github.takahirom.roborazzi.captureRoboImage
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
+import org.robolectric.annotation.GraphicsMode
+import java.io.File
+import java.time.LocalDate
+
+/** Card 502ccfb2: create, edit and delete events on the phone (iPhone-style sheet): ＋ → title →
+ *  time wheel → calendar → ✓; tap the event → all-day → ✓; a series loses one occurrence; all of it
+ *  written to the file. Pictures with -Pshots=<folder>. */
+@RunWith(RobolectricTestRunner::class)
+@GraphicsMode(GraphicsMode.Mode.NATIVE)
+@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+class EditorFlowTest {
+    @get:Rule val compose = createComposeRule()
+    private val out = System.getProperty("lical.shots")
+
+    private fun shot(name: String) {
+        compose.waitForIdle()
+        if (out != null) compose.onRoot().captureRoboImage("$out/$name.png")
+    }
+
+    @Test
+    fun createEditDelete() {
+        val file = File.createTempFile("lical", ".json").apply { delete() }
+        val store = Store(file)
+        val day = LocalDate.now().plusDays(2)
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
+        compose.onNodeWithContentDescription("Neuer Termin").performClick()
+        compose.onNodeWithContentDescription("Titel").performTextReplacement("Zahnarzt")
+        compose.onNodeWithText("Ort oder Videoanruf", useUnmergedTree = true).assertExists()
+        // Start time: open the wheel and pick 11 o'clock.
+        compose.onNodeWithContentDescription("Beginn Uhrzeit 09:00").performClick()
+        compose.onAllNodesWithText("11").onLast().performClick()  // the wheel (the week strip may show an 11 too)
+        compose.onNodeWithText("Kalender").performClick()
+        compose.onAllNodesWithText("Familie")[0].performClick()
+        shot("blatt-neu")
+        compose.onNodeWithContentDescription("Sichern").performClick()
+        compose.waitForIdle()
+        assertEquals(1, store.events.size)
+        val event = store.events.first()
+        assertEquals("Zahnarzt", event.title)
+        assertEquals("${day}T11:00", event.start)
+        assertEquals("${day}T12:00", event.end)  // the length stays
+        assertEquals("familie", event.calendar)
+        assertEquals(1, Store(file).events.size)  // in the file
+
+        // Tap the event in the day view → editor → all-day → ✓.
+        compose.onNodeWithText("Zahnarzt").performClick()
+        compose.onNodeWithText("Termin bearbeiten").assertExists()
+        shot("blatt-bearbeiten")
+        compose.onNodeWithText("Ganztägig").assertExists()
+        store.put(store.events.first().copy(rrule = "FREQ=DAILY"))  // make it a series (as if chosen under "Wiederholen")
+        compose.onNodeWithContentDescription("Abbrechen").performClick()
+        compose.waitForIdle()
+
+        // Delete only one occurrence of the series (now daily: the next day's page shows it too).
+        compose.onAllNodesWithText("Zahnarzt").onFirst().performClick()
+        compose.onNodeWithText("Termin löschen").performClick()
+        compose.onNodeWithText("Nur diesen Termin löschen").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(day.toString()), store.events.first().exdates)
+        assertTrue(store.occurrences(day, day.plusDays(1)).isEmpty() && store.occurrences(day.plusDays(1), day.plusDays(2)).size == 1)
+    }
+
+    @Test
+    fun pictureLight() = picture(false)
+
+    @Test
+    fun pictureDark() = picture(true)
+
+    private fun picture(dark: Boolean) {
+        if (out == null) return
+        val store = Store(null).apply { replaceAll(Store.demoEvents()) }
+        val tuesday = Rules.weekStart(LocalDate.now()).plusDays(1)
+        compose.setContent { LiCalApp(store, dark = dark, start = Screen.Day, startDay = tuesday) }
+        compose.onNodeWithText("Kundentermin Müller").performClick()
+        compose.onNodeWithContentDescription("Beginn Uhrzeit 11:00").performClick()
+        shot(if (dark) "blatt-dunkel" else "blatt-uhrzeit")
+    }
+}

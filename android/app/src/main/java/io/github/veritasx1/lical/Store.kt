@@ -43,6 +43,19 @@ class Store(private val file: File?) {
         save()
     }
 
+    /** Add or replace an event (same id). */
+    fun put(event: Event) {
+        events = (events.filter { it.id != event.id } + event).toMutableList()
+        save()
+    }
+
+    fun delete(id: String) {
+        events = events.filter { it.id != id }.toMutableList()
+        save()
+    }
+
+    fun event(id: String) = events.firstOrNull { it.id == id }
+
     fun setVisible(id: String, visible: Boolean) {
         calendars = calendars.map { if (it.id == id) it.copy(visible = visible) else it }.toMutableList()
         save()

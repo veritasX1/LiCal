@@ -50,6 +50,14 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
         var month by remember { mutableStateOf(YearMonth.from(startDay)) }
         var visibleMonth by remember { mutableStateOf(YearMonth.from(startDay)) }
         var calendarsOpen by remember { mutableStateOf(false) }
+        var editing by remember { mutableStateOf<EditRequest?>(null) }
+        fun create(on: LocalDate, hour: Int? = null) {
+            val calendar = store.calendars.firstOrNull { it.visible }?.id ?: store.calendars.first().id
+            editing = EditRequest(Editing.newEvent(on, java.time.LocalDateTime.now(), calendar, java.util.UUID.randomUUID().toString().replace("-", ""), hour), null, true)
+        }
+        fun edit(item: Occurrence) {
+            editing = EditRequest(item.event.copy(start = item.start, end = item.end), item.start, false)
+        }
         val monthList = rememberLazyListState()
         Box(Modifier.fillMaxSize().background(colors.background)) {
             Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
@@ -62,7 +70,7 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                         Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
                         MonthScreen(store, month, monthList, onVisibleMonth = { visibleMonth = it }) { picked -> day = picked; screen = Screen.Day }
                     }
-                    Screen.Day -> DayScreen(store, day) { picked -> day = picked }
+                    Screen.Day -> DayScreen(store, day, onEvent = { edit(it) }, onSlot = { on, hour -> create(on, hour) }) { picked -> day = picked }
                     Screen.Year -> YearScreen(visibleMonth.year) { picked -> month = picked; visibleMonth = picked; screen = Screen.Month }
                 }
             }
@@ -76,6 +84,10 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                     Screen.Day -> GlassText(MONTHS[day.monthValue - 1], onClick = { month = YearMonth.from(day); screen = Screen.Month }, leading = Glyph.Back)
                     Screen.Year -> Spacer(Modifier.size(1.dp))
                 }
+                Spacer(Modifier.weight(1f))
+                GlassCapsule { GlassIcon(Glyph.Plus, "Neuer Termin") {
+                    create(if (screen == Screen.Month && YearMonth.from(day) != visibleMonth) visibleMonth.atDay(1) else day)
+                } }
             }
             Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 16.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
@@ -89,6 +101,13 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                 GlassCapsule { GlassIcon(Glyph.Calendars, "Kalender") { calendarsOpen = true } }
             }
             if (calendarsOpen) CalendarsSheet(store) { calendarsOpen = false }
+            editing?.let { request ->
+                EditorSheet(store, request) {
+                    if (request.isNew) day = Rules.parse(store.event(request.event.id)?.start ?: request.event.start).date
+                    editing = null
+                    if (request.isNew && store.event(request.event.id) != null) screen = Screen.Day
+                }
+            }
         }
     }
 }
