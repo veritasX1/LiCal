@@ -41,6 +41,7 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
@@ -62,7 +63,8 @@ private enum class Picker { None, StartDate, StartTime, EndDate, EndTime }
 fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
     val colors = palette()
     val series = remember(request) { store.event(request.event.id) }
-    var draft by remember(request) { mutableStateOf(request.event) }
+    var draft by remember(request) { mutableStateOf(if (request.isNew) request.event.copy(title = "") else request.event) }
+    val titleFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var picker by remember(request) { mutableStateOf(Picker.None) }
     var confirmDiscard by remember(request) { mutableStateOf(false) }
     var confirmDelete by remember(request) { mutableStateOf(false) }
@@ -71,11 +73,14 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
     val sheetBackground = if (colors.dark) Color(0xFF000000) else Color(0xFFF2F2F7)
 
     fun save() {
+        if (draft.title.isBlank()) draft = draft.copy(title = "Neuer Termin")
         val stored = if (series?.rrule != null && request.occurrenceStart != null) Editing.applyToSeries(series, request.occurrenceStart, draft) else draft
         store.put(stored)
         onClose()
     }
 
+    // A new event: the keyboard opens for the title right away (like the iPhone).
+    if (request.isNew) LaunchedEffect(request) { runCatching { titleFocus.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp)
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(sheetBackground)) {
@@ -92,7 +97,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
                 Group(groupBackground) {
                     BasicTextField(draft.title, { draft = draft.copy(title = it) }, textStyle = style(22f, 700, colors.label),
                         cursorBrush = SolidColor(colors.red), modifier = Modifier.fillMaxWidth().padding(14.dp)
-                            .semantics { contentDescription = "Titel" },
+                            .focusRequester(titleFocus).semantics { contentDescription = "Titel" },
                         decorationBox = { inner -> if (draft.title.isEmpty()) BasicText("Titel", style = style(22f, 700, colors.tertiary)); inner() })
                     Divider(colors)
                     BasicTextField(draft.location, { draft = draft.copy(location = it) }, textStyle = style(17f, 400, colors.label),
