@@ -12,12 +12,19 @@ import java.time.format.DateTimeFormatter
 
 data class CalendarInfo(val id: String, val name: String, val color: String, val visible: Boolean = true)
 
+/** The computed holiday calendar (card 7a9187d6): read-only, kept apart from the own calendars.
+ *  chosen: switched on or off by hand – until then it stays hidden while a phone holiday calendar shows. */
+data class HolidaySettings(val name: String = "Feiertage", val color: String = "purple", val visible: Boolean = true,
+                           val state: String = "", val chosen: Boolean = false)
+
 /** Calendars and events on this phone: one JSON file in the app's private folder, the same format as
  *  on Ubuntu (docs/DATA.md). Never in a cloud backup (res/xml/no_backup.xml). */
 class Store(private val file: File?, private val device: DeviceCalendars? = null) {
     var calendars = DEFAULT_CALENDARS.toMutableList()
         private set
     var events = mutableListOf<Event>()
+        private set
+    var holidays = HolidaySettings()
         private set
     /** Bumped on every change – the screens read it to redraw. */
     var revision by mutableIntStateOf(0)
@@ -28,6 +35,10 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
             val data = JSONObject(file!!.readText())
             data.optJSONArray("calendars")?.let { array -> calendars = (0 until array.length()).map { calendarFrom(array.getJSONObject(it)) }.toMutableList() }
             data.optJSONArray("events")?.let { array -> events = (0 until array.length()).map { eventFrom(array.getJSONObject(it)) }.toMutableList() }
+            data.optJSONObject("holidays")?.let { json ->
+                holidays = HolidaySettings(json.optString("name", "Feiertage"), json.optString("color", "purple"), json.optBoolean("visible", true),
+                    json.optString("state"), json.optBoolean("chosen"))
+            }
         }
     }
 
@@ -61,13 +72,29 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     /** Calendars an event can be put into (the phone's read-only ones – holidays – not). */
     fun writableCalendars(): List<CalendarInfo> = calendars + deviceCalendars.filter { it.writable && device?.writable() == true }.map(::deviceInfo)
 
-    fun calendar(id: String) = calendars.firstOrNull { it.id == id } ?: deviceCalendars.firstOrNull { DEVICE + it.id == id }?.let(::deviceInfo)
+    /** A phone calendar of holidays is shown (Google's "Feiertage in Deutschland" …)? */
+    private fun phoneHolidaysShown() = deviceCalendars.any { calendar ->
+        DEVICE + calendar.id !in Settings.hiddenDevice && listOf("feiertag", "holiday").any { it in calendar.name.lowercase() }
+    }
 
-    fun isReadOnly(calendarId: String) = calendarId.startsWith(DEVICE) && writableCalendars().none { it.id == calendarId }
+    fun holidaysShown() = holidays.visible && (holidays.chosen || !phoneHolidaysShown())
+
+    fun holidayInfo() = CalendarInfo(Holidays.CALENDAR, holidays.name, holidays.color, holidaysShown())
+
+    fun setHolidays(settings: HolidaySettings) {
+        holidays = settings
+        save()
+    }
+
+    fun calendar(id: String) = if (id == Holidays.CALENDAR) holidayInfo() else calendars.firstOrNull { it.id == id } ?: deviceCalendars.firstOrNull { DEVICE + it.id == id }?.let(::deviceInfo)
+
+    fun isReadOnly(calendarId: String) = calendarId == Holidays.CALENDAR || calendarId.startsWith(DEVICE) && writableCalendars().none { it.id == calendarId }
 
     fun occurrences(start: LocalDate, end: LocalDate): List<Occurrence> {
         val shown = calendars.filter { it.visible }.map { it.id }.toSet()
-        val own = Rules.occurrences(events.filter { it.calendar in shown }, start, end)
+        val ownEvents = events.filter { it.calendar in shown } +
+            if (holidaysShown()) Holidays.events(start, end.minusDays(1), holidays.state) else emptyList()
+        val own = Rules.occurrences(ownEvents, start, end)
         val phone = deviceCalendars.filter { DEVICE + it.id !in Settings.hiddenDevice }.map { it.id }.toSet()
         if (phone.isEmpty() || device == null) return own
         return (own + device.occurrences(start, end, phone)).sortedWith(Rules.ORDER)
@@ -111,6 +138,10 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
         if (id.startsWith(DEVICE)) id.removePrefix(DEVICE).toLongOrNull()?.let { device?.event(it) } else events.firstOrNull { it.id == id }
 
     fun setVisible(id: String, visible: Boolean) {
+        if (id == Holidays.CALENDAR) {
+            setHolidays(holidays.copy(visible = visible, chosen = true))
+            return
+        }
         if (id.startsWith(DEVICE)) {
             Settings.hiddenDevice = if (visible) Settings.hiddenDevice - id else Settings.hiddenDevice + id
             revision++
@@ -125,6 +156,8 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
         val target = file ?: return
         val data = JSONObject().put("version", 1)
             .put("calendars", JSONArray(calendars.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("visible", it.visible) }))
+            .put("holidays", JSONObject().put("name", holidays.name).put("color", holidays.color).put("visible", holidays.visible)
+                .put("state", holidays.state).put("chosen", holidays.chosen))
             .put("events", JSONArray(events.map(::eventJson)))
         target.parentFile?.mkdirs()
         val temporary = File(target.parentFile, target.name + ".tmp")

@@ -229,6 +229,7 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                         }
                     }
                 }
+                HolidaysGroup(store, card)
                 if (!store.devicePermitted()) {
                     Column(Modifier.padding(16.dp).clip(RoundedCornerShape(12.dp)).background(card).clickable {
                         permission.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR))
@@ -241,6 +242,41 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
             }
         }
     }
+}
+
+/** "ANDERE": the computed holidays (card 7a9187d6) – on/off and the Bundesland. */
+@Composable
+private fun HolidaysGroup(store: Store, card: Color) {
+    val colors = palette()
+    val info = store.holidayInfo()
+    var open by remember { mutableStateOf(false) }
+    BasicText("ANDERE", style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, top = 14.dp, bottom = 6.dp))
+    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
+        Row(Modifier.fillMaxWidth().clickable { store.setVisible(Holidays.CALENDAR, !info.visible) }.padding(horizontal = 16.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically) {
+            val color = colors.system(info.color)
+            Box(Modifier.size(24.dp).clip(CircleShape).background(if (info.visible) color else color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
+                if (info.visible) BasicText("✓", style = style(14f, 700, Color.White))
+            }
+            BasicText(info.name, style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 14.dp).weight(1f))
+            BasicText("nur lesen", style = style(13f, 400, colors.secondary))
+        }
+        Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
+        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            BasicText("Bundesland", style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 38.dp).weight(1f))
+            BasicText(Holidays.STATES.firstOrNull { it.first == store.holidays.state }?.second.orEmpty() + "  ⌃⌄", style = style(17f, 400, colors.secondary))
+        }
+        if (open) Holidays.STATES.forEach { (key, name) ->
+            Row(Modifier.fillMaxWidth().clickable { store.setHolidays(store.holidays.copy(state = key)); open = false }
+                .padding(start = 70.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(name, style = style(16f, 400, colors.label), modifier = Modifier.weight(1f))
+                if (key == store.holidays.state) BasicText("✓", style = style(16f, 600, colors.red))
+            }
+        }
+    }
+    if (!store.holidays.chosen && !info.visible && store.holidays.visible)
+        BasicText("Ausgeblendet, weil der Feiertagskalender des Handys schon gezeigt wird.", style = style(13f, 400, colors.secondary),
+            modifier = Modifier.padding(start = 32.dp, end = 24.dp, top = 6.dp))
 }
 
 @Composable

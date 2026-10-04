@@ -284,13 +284,47 @@ class Test(app_module.Application):
         assert ics.from_ics(dialog.text)["notes"] == "Privat: Krone"
         dialog.close()
         settle(0.2)
+        # Holidays (card 7a9187d6): computed, read-only, a Bundesland adds its own days.
+        from lical import holidays
+        october = store.occurrences(date(2026, 10, 1), date(2026, 11, 2))
+        assert any(i["title"] == "Tag der Deutschen Einheit" and i["start"] == "2026-10-03" for i in october)
+        assert not any(i["title"] == "Allerheiligen" for i in october)
+        window.sidebar.holiday_menu(window.sidebar.list.get_last_child())
+        settle(0.2)
+        window.sidebar.holiday_states.set_selected([k for k, _n in holidays.STATES].index("NW"))
+        settle(0.2)
+        assert store.holidays["state"] == "NW"
+        assert any(i["title"] == "Allerheiligen" for i in store.occurrences(date(2026, 10, 1), date(2026, 11, 2)))
+        assert all(c["id"] != holidays.CALENDAR for c in store.calendars)  # never offered for new events
+        window.go_to(date(2026, 10, 3))
+        key(Gdk.KEY_1, CTRL)
+        settle(0.5)
+        unity = next(i for i in store.occurrences(date(2026, 10, 3), date(2026, 10, 4)) if i["calendar"] == holidays.CALENDAR)
+        window.open_inspector(window.day_view, unity)
+        settle(0.3)
+        assert window.inspector.get_visible() and not hasattr(window.inspector, "alert_boxes")
+        if SHOTS:
+            shot(window.inspector, "feiertag.png")
+        window.inspector.popdown()
+        count = len(store.events)
+        window.move_event(unity, days=1)
+        window.delete_occurrence(unity["id"], unity["start"])
+        assert len(store.events) == count and store.holidays["state"] == "NW"
+        store.set_holidays(visible=False)
+        assert not any(i["calendar"] == holidays.CALENDAR for i in store.occurrences(date(2026, 10, 1), date(2026, 11, 2)))
+        assert store.holidays["chosen"]
+        store.set_holidays(visible=True, state="")
+        settle(0.2)
+
         # A clicked notification opens LiCal on that day (lical --tag, also into an open window).
         key(Gdk.KEY_3, CTRL)
         self.activate_action("tag", GLib.Variant("s", (saturday + timedelta(days=3)).isoformat()))
         settle(0.3)
         assert window.mode == "day" and window.day == saturday + timedelta(days=3), (window.mode, window.day)
         if SHOTS:
+            key(Gdk.KEY_3, CTRL)
             window.go_to(date.today())
+            settle(1.0)
             shot(window, "monat.png")
 
 

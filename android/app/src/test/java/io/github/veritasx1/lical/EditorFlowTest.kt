@@ -135,6 +135,27 @@ class EditorFlowTest {
     }
 
     @Test
+    fun holidays() {
+        val store = Store(null)
+        val unity = LocalDate.of(2026, 10, 3)
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = unity) }
+        compose.onNodeWithText("Tag der Deutschen Einheit").performClick()
+        compose.onNodeWithText("Termin").assertExists()  // read-only: no "bearbeiten"
+        compose.onNodeWithText("Dieser Kalender kann nur gelesen werden.").assertExists()
+        compose.onNodeWithText("Abwesenheit").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Sichern").assertDoesNotExist()
+        shot("feiertag")
+        compose.onNodeWithContentDescription("Abbrechen").performClick()
+        // Bundesland: Allerheiligen only with one that has it.
+        assertTrue(store.occurrences(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2)).isEmpty())
+        store.setHolidays(store.holidays.copy(state = "NW"))
+        assertEquals("Allerheiligen", store.occurrences(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2)).single().title)
+        assertTrue(store.writableCalendars().none { it.id == Holidays.CALENDAR })
+        store.setVisible(Holidays.CALENDAR, false)
+        assertTrue(store.occurrences(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2)).isEmpty())
+    }
+
+    @Test
     fun pictureLight() = picture(false)
 
     @Test

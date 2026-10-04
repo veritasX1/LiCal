@@ -227,6 +227,8 @@ class CalendarWindow(Adw.ApplicationWindow):
         area = view.area_of(item["key"]) if view is not None else None
         if area is None:
             return
+        if self.store.is_read_only(item.get("calendar")):
+            return self.open_read_only(view, item, area)
         if len(area) == 5:  # timeline: (in_header, x, y, w, h)
             in_header, x, y, w, h = area
             target = view.header if in_header else view.body
@@ -243,6 +245,35 @@ class CalendarWindow(Adw.ApplicationWindow):
         if not item.get("title") or item.get("title") == "Neuer Termin":
             inspector.title.grab_focus()
             inspector.title.select_region(0, -1)
+
+    def open_read_only(self, view, item, area):
+        """A holiday: what it is, nothing to change (like a subscribed calendar on the Mac)."""
+        from gi.repository import Gdk
+        from . import holidays
+        if len(area) == 5:
+            in_header, x, y, w, h = area
+            target = view.header if in_header else view.body
+        else:
+            x, y, w, h = area
+            target = view
+        first = rules.parse(item["start"])
+        info = self.store.calendar(item["calendar"])
+        state = dict(holidays.STATES).get(info.get("state", ""), "")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=260, margin_start=14, margin_end=14,
+                      margin_top=12, margin_bottom=12)
+        box.append(Gtk.Label(label=item.get("title", ""), xalign=0, wrap=True, css_classes=["lical-inspector-title"]))
+        box.append(Gtk.Label(label=f"{theme.WEEKDAYS_LONG[first.weekday()]}, {first.day}. {theme.MONTHS[first.month - 1]} {first.year} · ganztägig",
+                             xalign=0, css_classes=["lical-inspector-label"]))
+        box.append(Gtk.Label(label=f"{info['name']} – {state if info.get('state') else 'bundesweit'} · nur lesen", xalign=0,
+                             css_classes=["dim-label", "caption"], margin_top=6))
+        popover = Gtk.Popover(child=box, css_classes=["lical-inspector"])
+        popover.set_parent(target)
+        popover.set_pointing_to(Gdk.Rectangle(x=int(x), y=int(y), width=int(w), height=int(h)))
+        popover.set_position(Gtk.PositionType.RIGHT)
+        popover.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() and False))
+        popover.popup()
+        self.inspector = popover
+        return None
 
     def create_event(self, day, hour=None, parsed=None):
         """＋ (plain language), a double click or a drag: a new event in the first visible calendar,
@@ -488,6 +519,13 @@ class CalendarWindow(Adw.ApplicationWindow):
             box.append(button)
         view = self.current_view()
         entry("Informationen", lambda: self.open_inspector(view, item))
+        if self.store.is_read_only(item.get("calendar")):  # a holiday: nothing to move or delete
+            popover.set_parent(widget)
+            popover.set_pointing_to(Gdk.Rectangle(x=int(x), y=int(y), width=1, height=1))
+            popover.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() and False))
+            popover.popup()
+            self.context_popover = popover
+            return
         box.append(Gtk.Separator())
         for calendar in self.store.calendars:
             mark = "✓ " if calendar["id"] == item.get("calendar") else "    "

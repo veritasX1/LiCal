@@ -173,8 +173,8 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 }
                 // Absence with a deputy (card 471febc2): Urlaub, Krank … – all-day, quick lengths. Only in
                 // LiCal's own calendars: Google and other phone calendars have no field for it (it would be lost).
-                if (!draft.calendar.startsWith(DEVICE)) Spacer(Modifier.height(18.dp))
-                if (!draft.calendar.startsWith(DEVICE)) Group(groupBackground, lock) {
+                if (!draft.calendar.startsWith(DEVICE) && draft.calendar != Holidays.CALENDAR) Spacer(Modifier.height(18.dp))
+                if (!draft.calendar.startsWith(DEVICE) && draft.calendar != Holidays.CALENDAR) Group(groupBackground, lock) {
                     val labels = listOf("Keine") + Editing.ABSENCES.map { it.label }
                     MenuRow("Abwesenheit", if (draft.absence == null) "Keine" else Editing.absenceLabel(draft.absence), labels, enabled = !readOnly) { index ->
                         draft = Editing.setAbsence(draft, if (index == 0) null else Editing.ABSENCES[index - 1].key)

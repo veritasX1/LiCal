@@ -8,7 +8,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, GObject, Gtk
 
-from . import rules, theme
+from . import holidays, rules, theme
 
 
 class CalendarCheck(Gtk.DrawingArea):
@@ -138,6 +138,45 @@ class Sidebar(Gtk.Box):
         add = Gtk.Button(label="Neuer Kalender", css_classes=["flat", "lical-sidebar-add"], halign=Gtk.Align.START, margin_start=10, margin_top=4)
         add.connect("clicked", lambda _b: self.new_calendar(add))
         self.list.append(add)
+        # Computed holidays (card 7a9187d6): like a subscribed calendar on the Mac, under "Andere".
+        self.list.append(Gtk.Label(label="Andere", xalign=0, css_classes=["lical-sidebar-heading"], margin_top=10))
+        self.list.append(self.holiday_row())
+
+    def holiday_row(self):
+        info = self.store.calendar(holidays.CALENDAR)
+        row = Gtk.Box(spacing=8, css_classes=["lical-sidebar-row"])
+        check = CalendarCheck(info["color"], info.get("visible", True))
+        row.append(check)
+        state = dict(holidays.STATES).get(info.get("state", ""), "")
+        row.append(Gtk.Label(label=info["name"], xalign=0, hexpand=True, ellipsize=3,
+                             tooltip_text=f"Gesetzliche Feiertage – {state if info.get('state') else 'bundesweit'}"))
+        click = Gtk.GestureClick()
+
+        def toggle(*_args):
+            check.active = not check.active
+            check.queue_draw()
+            self.store.set_holidays(visible=check.active)
+        click.connect("released", toggle)
+        row.add_controller(click)
+        menu = Gtk.GestureClick(button=3)
+        menu.connect("pressed", lambda gesture, *_a: (gesture.set_state(Gtk.EventSequenceState.CLAIMED), self.holiday_menu(row)))
+        row.add_controller(menu)
+        self.holiday_check = check
+        return row
+
+    def holiday_menu(self, row):
+        """Right click on "Feiertage": the Bundesland and the color."""
+        info = self.store.calendar(holidays.CALENDAR)
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=10, margin_end=10, margin_top=10, margin_bottom=10)
+        box.append(Gtk.Label(label="Bundesland", xalign=0, css_classes=["dim-label"]))
+        keys = [key for key, _name in holidays.STATES]
+        states = Gtk.DropDown.new_from_strings([name for _key, name in holidays.STATES])
+        states.set_selected(keys.index(info.get("state", "")) if info.get("state", "") in keys else 0)
+        states.connect("notify::selected", lambda dropdown, _p: self.store.set_holidays(state=keys[dropdown.get_selected()]))
+        box.append(states)
+        popover = self.popover(row, box)
+        box.append(self.colors_row(info["color"], lambda color: (self.store.set_holidays(color=color), popover.popdown())))
+        self.holiday_states = states
 
     def calendar_row(self, calendar):
         row = Gtk.Box(spacing=8, css_classes=["lical-sidebar-row"])

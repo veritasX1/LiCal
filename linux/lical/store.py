@@ -7,13 +7,18 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import rules
+from . import holidays, rules
 
 DEFAULT_CALENDARS = [
     {"id": "privat", "name": "Privat", "color": "blue", "visible": True},
     {"id": "arbeit", "name": "Arbeit", "color": "orange", "visible": True},
     {"id": "familie", "name": "Familie", "color": "green", "visible": True},
 ]
+
+
+# The holiday calendar (card 7a9187d6): computed, read-only, kept apart from the own calendars.
+# "chosen": the user switched it on or off himself (Android hides it while a phone holiday calendar shows).
+DEFAULT_HOLIDAYS = {"name": "Feiertage", "color": "purple", "visible": True, "state": "", "chosen": False}
 
 
 def data_dir():
@@ -25,33 +30,54 @@ class Store:
         self.path = Path(path) if path else data_dir() / "kalender.json"
         self.calendars = [dict(calendar) for calendar in DEFAULT_CALENDARS]
         self.events = []
+        self.holidays = dict(DEFAULT_HOLIDAYS)
         self.listeners = []
         if self.path.exists():
             data = json.loads(self.path.read_text())
             self.calendars = data.get("calendars") or self.calendars
             self.events = data.get("events") or []
+            self.holidays.update(data.get("holidays") or {})
 
     def save(self):
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         temporary = self.path.with_suffix(".tmp")
         fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "w") as handle:
-            json.dump({"version": 1, "calendars": self.calendars, "events": self.events}, handle, ensure_ascii=False, indent=1)
+            json.dump({"version": 1, "calendars": self.calendars, "holidays": self.holidays, "events": self.events}, handle, ensure_ascii=False, indent=1)
         os.replace(temporary, self.path)
         for listener in list(self.listeners):
             listener()
 
     def calendar(self, calendar_id):
+        if calendar_id == holidays.CALENDAR:
+            return {"id": holidays.CALENDAR, **self.holidays}
         return next((calendar for calendar in self.calendars if calendar["id"] == calendar_id), None)
+
+    def is_read_only(self, calendar_id):
+        return calendar_id == holidays.CALENDAR
+
+    def set_holidays(self, **fields):
+        """Show/hide (then "chosen"), color, Bundesland of the holiday calendar."""
+        if "visible" in fields:
+            fields["chosen"] = True
+        self.holidays.update(fields)
+        self.save()
 
     def visible_events(self):
         shown = {calendar["id"] for calendar in self.calendars if calendar.get("visible", True)}
         return [event for event in self.events if event.get("calendar") in shown]
 
     def occurrences(self, start, end):
-        return rules.occurrences(self.visible_events(), start, end)
+        found = rules.occurrences(self.visible_events(), start, end)
+        if self.holidays.get("visible", True):
+            days = holidays.events(start, end - timedelta(days=1), self.holidays.get("state", ""))
+            found = sorted(found + rules.occurrences(days, start, end), key=rules.sort_key)
+        return found
 
     def set_visible(self, calendar_id, visible):
+        if calendar_id == holidays.CALENDAR:
+            self.set_holidays(visible=visible)
+            return
         calendar = self.calendar(calendar_id)
         if calendar is not None:
             calendar["visible"] = visible
