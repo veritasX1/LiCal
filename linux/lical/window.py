@@ -7,7 +7,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, GLib, Gtk
+from gi.repository import Adw, Gio, GLib, Gtk
 
 import uuid
 from datetime import datetime
@@ -109,7 +109,20 @@ class CalendarWindow(Adw.ApplicationWindow):
         self.search_entry = Gtk.SearchEntry(placeholder_text="Suchen", css_classes=["lical-search"], width_chars=18, valign=Gtk.Align.CENTER)
         self.search_entry.connect("search-changed", lambda entry: self.show_search(entry.get_text()))
         self.search_entry.connect("activate", lambda _e: self.open_first_hit())
+        # Main menu (the Mac's menu bar): print, settings – with their shortcuts shown.
+        menu = Gio.Menu()
+        menu.append("Drucken …", "win.print")
+        menu.append("Einstellungen …", "win.preferences")
+        self.menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Hauptmenü",
+                                          valign=Gtk.Align.CENTER, css_classes=["flat"])
+        header.pack_end(self.menu_button)
         header.pack_end(self.search_entry)
+        for name, run in (("print", self.show_print), ("preferences", self.show_preferences)):
+            action = Gio.SimpleAction.new(name, None)
+            action.connect("activate", lambda _a, _p, run=run: run())
+            self.add_action(action)
+        application.set_accels_for_action("win.print", ["<Control>p"])
+        application.set_accels_for_action("win.preferences", ["<Control>comma"])
         self.search_popover = None
 
         self.sidebar = Sidebar(store)
@@ -539,6 +552,14 @@ class CalendarWindow(Adw.ApplicationWindow):
         popover.popup()
         self.context_popover = popover
 
+    def show_print(self):
+        from .printing import show_print
+        self.print_dialog = show_print(self)
+
+    def show_preferences(self):
+        from .preferences import show_preferences
+        self.preferences = show_preferences(self)
+
     def share_event(self, event_id):
         """The event (a repeating one as its series) as a QR code – see share.py."""
         from .share import show_qr
@@ -624,14 +645,6 @@ class CalendarWindow(Adw.ApplicationWindow):
                 return True
             if keyval in (Gdk.KEY_f, Gdk.KEY_F):
                 self.search_entry.grab_focus()
-                return True
-            if keyval == Gdk.KEY_comma:  # settings, like ⌘, on the Mac
-                from .preferences import show_preferences
-                self.preferences = show_preferences(self)
-                return True
-            if keyval in (Gdk.KEY_p, Gdk.KEY_P):  # print (card 7a9187d6)
-                from .printing import show_print
-                self.print_dialog = show_print(self)
                 return True
             if keyval in (Gdk.KEY_e, Gdk.KEY_E) and item:
                 self.open_inspector(view, item)

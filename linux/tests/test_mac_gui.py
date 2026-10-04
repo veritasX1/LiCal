@@ -320,7 +320,7 @@ class Test(app_module.Application):
         # views show Berlin time, dragging changes it in its own zone.
         from lical import settings as lical_settings
         os.environ["TZ"] = "Europe/Berlin"
-        key(Gdk.KEY_comma, CTRL)
+        window.activate_action("win.preferences", None)  # Ctrl+, (menu shortcut)
         settle(0.3)
         window.preferences.controls["zones"].set_active(True)
         assert lical_settings.get("timeZones")
@@ -368,7 +368,8 @@ class Test(app_module.Application):
         import subprocess
         key(Gdk.KEY_3, CTRL)
         window.go_to(date(2026, 10, 1))
-        key(Gdk.KEY_p, CTRL)
+        window.activate_action("win.print", None)  # Ctrl+P (menu shortcut)
+        assert self.get_accels_for_action("win.print") == ["<Control>p"]
         settle(0.3)
         dialog = window.print_dialog
         dialog.controls["count"].set_value(2)
