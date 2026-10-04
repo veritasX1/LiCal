@@ -18,6 +18,9 @@ data class Event(
     val notes: String = "",
     val rrule: String? = null,
     val exdates: List<String> = emptyList(),
+    /** An absence (Urlaub, Krank …, see Editing.ABSENCES) and who stands in. */
+    val absence: String? = null,
+    val deputy: String? = null,
 )
 
 /** One occurrence of an event (a repeating event has many): its own start and end, and a key. */

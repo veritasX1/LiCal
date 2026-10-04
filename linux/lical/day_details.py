@@ -63,6 +63,8 @@ class DayDetails(Gtk.Box):
             self.label(f"{start.strftime('%H:%M')} bis {end.strftime('%H:%M')} Uhr", ["lical-details-line"])
         else:
             self.label("ganztägig", ["lical-details-line"])
+        if item.get("absence"):
+            self.label(editing.absence_text(item), ["lical-details-line"])
         if item.get("rrule"):
             self.label(f"Wiederholen: {editing.repeat_label(item['rrule'])}", ["lical-details-dim"])
         if item.get("location"):

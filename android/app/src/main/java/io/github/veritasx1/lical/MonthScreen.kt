@@ -137,7 +137,7 @@ private fun WeekRow(store: Store, row: WeekRowData, today: LocalDate, revision: 
                                 val item = byKey.getValue(bar.key)
                                 EventPill(if (bar.first == column || column == 0) item.title else "", colors.system(store.calendar(item.event.calendar)?.color ?: "blue"),
                                     Modifier.fillMaxWidth().padding(start = if (bar.first == column) 1.5.dp else 0.dp, end = if (bar.last == column) 1.5.dp else 0.dp, bottom = 1.dp),
-                                    height = 16.dp, fontSize = 9.5f)
+                                    height = 16.dp, fontSize = 9.5f, striped = item.event.absence != null)
                             }
                         }
                         for (key in cell.lines) {

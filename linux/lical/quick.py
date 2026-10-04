@@ -18,6 +18,11 @@ MONTH = r"(" + "|".join(sorted(MONTHS, key=len, reverse=True)) + r")\.?"
 TIME = r"(\d{1,2})(?::|\.)?(\d{2})?"
 
 
+ABSENCE_WORDS = (("urlaub", "urlaub"), ("krank", "krank"), ("weiterbildung", "weiterbildung"), ("fortbildung", "weiterbildung"),
+                 ("schulung", "weiterbildung"), ("freistellung", "freistellung"), ("abwesend", "abwesend"),
+                 ("dienstreise", "dienstreise"), ("homeoffice", "homeoffice"), ("home office", "homeoffice"))
+
+
 def next_weekday(today, weekday):
     """The coming day with this weekday (today counts)."""
     return today + timedelta(days=(weekday - today.weekday()) % 7)
@@ -107,12 +112,25 @@ def parse(text, today, default_day=None):
             start_time = (start_time[0] + 12, start_time[1])
         cut(match)
 
+    # "Vertretung Jens" / "vertreten durch Jens": a deputy (the rest of the text is the name).
+    deputy = None
+    match = re.search(r"(?<![\w])(?:vertretung|vertreten durch)\s*:?\s+(.+)$", lower)
+    if match:
+        deputy = rest[match.start(1):match.end(1)].strip(" ,")
+        cut(match)
     title = re.sub(r"\s+", " ", rest).strip()
     title = re.sub(r"^(am|um|an|von|ab)\s+|\s+(am|um|an|von|ab|bis)$", "", title, flags=re.I).strip(" ,–-") or "Neuer Termin"
     day = first or default_day or today
-    if start_time is None:
+    # Absences: "Urlaub", "krank", "Homeoffice" … at the start make the event an absence (all-day).
+    absence = next((key for word, key in ABSENCE_WORDS if re.match(r"^" + word + r"(?![\w])", title.lower())), None)
+    if start_time is None or absence:
         last = last or day
-        return {"title": title, "allDay": True, "start": day.isoformat(), "end": (last + timedelta(days=1)).isoformat()}
+        result = {"title": title, "allDay": True, "start": day.isoformat(), "end": (last + timedelta(days=1)).isoformat()}
+        if absence:
+            result["absence"] = absence
+        if deputy:
+            result["deputy"] = deputy
+        return result
     start = datetime(day.year, day.month, day.day, *start_time)
     if end_time is None:
         end = start + timedelta(hours=1)
@@ -120,7 +138,10 @@ def parse(text, today, default_day=None):
         end = datetime(day.year, day.month, day.day, *end_time)
         if end <= start:
             end += timedelta(days=1)  # "22–1 Uhr": past midnight
-    return {"title": title, "allDay": False, "start": start.strftime("%Y-%m-%dT%H:%M"), "end": end.strftime("%Y-%m-%dT%H:%M")}
+    result = {"title": title, "allDay": False, "start": start.strftime("%Y-%m-%dT%H:%M"), "end": end.strftime("%Y-%m-%dT%H:%M")}
+    if deputy:
+        result["deputy"] = deputy
+    return result
 
 
 def _hour(text):

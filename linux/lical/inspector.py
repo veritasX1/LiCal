@@ -101,14 +101,30 @@ class Inspector(Gtk.Popover):
         self.calendar = Gtk.DropDown.new_from_strings([calendar["name"] for calendar in store.calendars])
         self.calendar.set_factory(self.calendar_factory())
         self.calendar.connect("notify::selected", lambda dropdown, _p: self.set_calendar(dropdown.get_selected()))
+        # Absence (Urlaub, Krank …) with a deputy and quick lengths (card 471febc2).
+        self.absence = Gtk.DropDown.new_from_strings(["Keine"] + [label for _key, label, _away in editing.ABSENCES])
+        self.absence.connect("notify::selected", lambda dropdown, _p: self.set_absence(dropdown.get_selected()))
+        self.deputy = Gtk.Entry(placeholder_text="Name", width_chars=16)
+        self.deputy.connect("changed", lambda entry: self.change(later=True, **{"deputy": entry.get_text().strip()})
+                            if not self.updating else None)
+        self.weeks = Gtk.Box(css_classes=["linked"])
+        for weeks in (1, 2, 3, 4):
+            button = Gtk.Button(label=f"{weeks} Wo.", tooltip_text=f"{weeks} {'Woche' if weeks == 1 else 'Wochen'} ab Beginn")
+            button.connect("clicked", lambda _b, weeks=weeks: self.replace(editing.absence_weeks(self.event, weeks)))
+            self.weeks.append(button)
         rows = [("ganztägig", [self.all_day]), ("Beginn", [self.start_date, self.start_time]),
-                ("Ende", [self.end_date, self.end_time]), ("Wiederholen", [self.repeat]), ("Kalender", [self.calendar])]
+                ("Ende", [self.end_date, self.end_time]), ("Wiederholen", [self.repeat]), ("Kalender", [self.calendar]),
+                ("Abwesenheit", [self.absence]), ("Vertretung", [self.deputy]), ("Dauer", [self.weeks])]
+        self.absence_rows = []
         for row, (label, widgets) in enumerate(rows):
-            grid.attach(Gtk.Label(label=label, xalign=1, css_classes=["lical-inspector-label"], width_request=86), 0, row, 1, 1)
+            name = Gtk.Label(label=label, xalign=1, css_classes=["lical-inspector-label"], width_request=86)
+            grid.attach(name, 0, row, 1, 1)
             line = Gtk.Box(spacing=6)
             for widget in widgets:
                 line.append(widget)
             grid.attach(line, 1, row, 1, 1)
+            if label in ("Vertretung", "Dauer"):
+                self.absence_rows += [name, line]
         box.append(grid)
         box.append(Gtk.Separator(margin_top=8, margin_bottom=6))
         self.notes = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, css_classes=["lical-inspector-notes"], top_margin=4, bottom_margin=4)
@@ -172,6 +188,12 @@ class Inspector(Gtk.Popover):
         ids = [calendar["id"] for calendar in self.store.calendars]
         self.calendar.set_selected(ids.index(event["calendar"]) if event["calendar"] in ids else 0)
         self.notes_hint.set_visible(not event.get("notes"))
+        keys = [key for key, _label, _away in editing.ABSENCES]
+        self.absence.set_selected(keys.index(event["absence"]) + 1 if event.get("absence") in keys else 0)
+        if self.deputy.get_text() != event.get("deputy", ""):
+            self.deputy.set_text(event.get("deputy", ""))
+        for widget in self.absence_rows:
+            widget.set_visible(bool(event.get("absence")))
         self.updating = False
 
     # ---- changing ----
@@ -204,6 +226,10 @@ class Inspector(Gtk.Popover):
         else:
             stored = {key: value for key, value in self.event.items() if key != "key"}
             stored["id"] = self.series["id"]
+        if not stored.get("deputy"):
+            stored.pop("deputy", None)
+        if not stored.get("absence"):
+            stored.pop("absence", None)
         if stored != self.series:
             self.series = stored
             self.store.put(stored)
@@ -260,6 +286,21 @@ class Inspector(Gtk.Popover):
         self.series = series
         self.occurrence_start = series["start"]
         self.store.put(series)
+
+    def set_absence(self, index):
+        if self.updating:
+            return
+        kind = None if index == 0 else editing.ABSENCES[index - 1][0]
+        if kind == self.event.get("absence"):
+            return
+        event = editing.set_absence(self.event, kind)
+        if kind is None:
+            event.pop("absence", None)
+            event.pop("deputy", None)
+        self.event = event
+        self.title.set_text(event.get("title", ""))
+        self.show_values()
+        self.flush()
 
     def set_calendar(self, index):
         if not self.updating and 0 <= index < len(self.store.calendars):

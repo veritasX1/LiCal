@@ -131,8 +131,10 @@ private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> U
                 BasicText("ganztägig", style = style(9.5f, 500, colors.secondary).copy(textAlign = TextAlign.End), softWrap = false, maxLines = 1,
                     modifier = Modifier.width(GUTTER - 4.dp).padding(top = 5.dp))
                 Column(Modifier.weight(1f).padding(start = 6.dp)) {
-                    for (item in allDay) EventPill(item.title, colors.system(store.calendar(item.event.calendar)?.color ?: "blue"),
-                        Modifier.fillMaxWidth().padding(bottom = 2.dp).clickable { onEvent(item) }, height = 22.dp, fontSize = 12f)
+                    for (item in allDay) EventPill(item.title + (item.event.deputy?.let { " · Vertretung: $it" } ?: ""),
+                        colors.system(store.calendar(item.event.calendar)?.color ?: "blue"),
+                        Modifier.fillMaxWidth().padding(bottom = 2.dp).clickable { onEvent(item) }, height = 22.dp, fontSize = 12f,
+                        striped = item.event.absence != null)
                 }
             }
         }

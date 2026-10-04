@@ -142,6 +142,8 @@ class MonthView(Gtk.DrawingArea):
         cr.set_source_rgba(*palette.event_fill(color, selected))
         theme.rounded(cr, x, y + 1, width, ROW - 2, 4)
         cr.fill()
+        if item.get("absence") and not selected:
+            theme.hatch(cr, x, y + 1, width, ROW - 2, color, 0.3)
         label = item.get("title", "")
         if not item.get("allDay") and starts:
             label = rules.parse(item["start"]).strftime("%H:%M") + "  " + label

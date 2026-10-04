@@ -173,6 +173,8 @@ class TimelineView(Gtk.Box):
         cr.set_source_rgba(*palette.event_fill(color, selected))
         theme.rounded(cr, x, y + 1, width, ALL_DAY_ROW - 3, 4)
         cr.fill()
+        if item.get("absence") and not selected:
+            theme.hatch(cr, x, y + 1, width, ALL_DAY_ROW - 3, color, 0.3)
         theme.text(cr, item.get("title", ""), x + 6, y + 2.5, 11.5, palette.event_text(color, selected), weight=600, width=width - 10)
         self.header_areas.append(("event", item, x, y, width, ALL_DAY_ROW))
 

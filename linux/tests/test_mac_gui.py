@@ -191,6 +191,36 @@ class Test(app_module.Application):
         assert window.day_view.selected_item["title"] == "Fußballspiel"
         key(Gdk.KEY_Delete)
         assert not store.events
+        # Absence with a deputy (card 471febc2): ＋ understands it, the inspector changes it.
+        key(Gdk.KEY_n, CTRL)
+        settle()
+        window.quick_entry.set_text("Urlaub Mo–Fr Vertretung Jens")
+        window.quick_entry.emit("activate")
+        settle(0.6)
+        away = store.events[0]
+        assert (away["absence"], away["deputy"], away["allDay"]) == ("urlaub", "Jens", True), away
+        inspector = window.inspector
+        assert inspector.absence.get_selected() == 1 and inspector.deputy.get_text() == "Jens"
+        inspector.weeks.get_first_child().get_next_sibling().emit("clicked")  # 2 weeks
+        first = rules.parse(away["start"])
+        assert store.events[0]["end"] == (first + timedelta(days=14)).isoformat(), store.events[0]
+        inspector.deputy.set_text("Sabine")
+        inspector.flush()
+        assert store.events[0]["deputy"] == "Sabine"
+        if SHOTS:
+            inspector.popdown()
+            key(Gdk.KEY_2, CTRL)
+            window.go_to(first)
+            window.week_view.selected_key = window.week_view.selected_item = None
+            settle(1.0)  # the view change cross-fades
+            shot(window, "woche-abwesenheit.png")
+            window.open_inspector(window.week_view, next(i for i in store.occurrences(first, first + timedelta(days=1)) if i["id"] == away["id"]))
+            settle(0.4)
+            shot(window.inspector, "inspektor-abwesenheit.png")
+            inspector = window.inspector
+        inspector.absence.set_selected(0)
+        assert "absence" not in store.events[0] and "deputy" not in store.events[0], store.events[0]
+        inspector.popdown()
         if SHOTS:
             window.go_to(date.today())
             shot(window, "monat.png")

@@ -36,6 +36,15 @@ def build():
     edited = {**SERIES, "title": "Jour fixe neu", "start": "2026-10-12T09:30", "end": "2026-10-12T10:45"}
     cases.append({"kind": "series", "series": SERIES, "occurrence": "2026-10-12T09:00", "edited": edited,
                   "result": editing.apply_to_series(SERIES, "2026-10-12T09:00", edited)})
+    for event, kind in ((TIMED, "urlaub"), ({**TIMED, "title": "Neuer Termin"}, "krank"), (ALLDAY, None),
+                        ({**ALLDAY, "absence": "urlaub", "deputy": "Jens"}, None), ({**ALLDAY, "title": "Urlaub", "absence": "urlaub"}, "dienstreise")):
+        cases.append({"kind": "absence", "event": event, "absence": kind, "result": editing.set_absence(event, kind)})
+    for event, name in ((ALLDAY, "Jens"), (ALLDAY, "  "), ({**ALLDAY, "deputy": "Jens"}, "")):
+        cases.append({"kind": "deputy", "event": event, "name": name, "result": editing.set_deputy(event, name)})
+    for event, weeks in ((TIMED, 1), (ALLDAY, 2), (ALLDAY, 4)):
+        cases.append({"kind": "weeks", "event": event, "weeks": weeks, "result": editing.absence_weeks(event, weeks)})
+    for event in ({**ALLDAY, "absence": "urlaub", "deputy": "Jens"}, {**ALLDAY, "absence": "homeoffice"}, ALLDAY):
+        cases.append({"kind": "absence_text", "event": event, "result": editing.absence_text(event)})
     cases.append({"kind": "skip", "series": SERIES, "occurrence": "2026-10-12T09:00", "result": editing.skip_occurrence(SERIES, "2026-10-12T09:00")})
     return cases
 
@@ -54,6 +63,13 @@ def check_known():
     moved = editing.apply_to_series(SERIES, "2026-10-12T09:00", {**SERIES, "title": "Neu", "start": "2026-10-12T09:30", "end": "2026-10-12T10:45"})
     assert (moved["start"], moved["end"], moved["title"], moved["rrule"]) == ("2026-10-05T09:30", "2026-10-05T10:45", "Neu", "FREQ=WEEKLY;BYDAY=MO")
     assert editing.skip_occurrence(SERIES, "2026-10-12T09:00")["exdates"] == ["2026-10-12", "2026-10-19"]
+    # Absences: all-day, the kind's name as title when the title says nothing, a deputy, 1–4 weeks.
+    away = editing.set_absence({**TIMED, "title": "Neuer Termin"}, "urlaub")
+    assert (away["allDay"], away["title"], away["absence"], away["start"], away["end"]) == (True, "Urlaub", "urlaub", "2026-10-07", "2026-10-08")
+    assert editing.set_absence(TIMED, "krank")["title"] == "Review"  # a real title stays
+    assert editing.absence_weeks(away, 2)["end"] == "2026-10-21"
+    assert editing.absence_text(editing.set_deputy(away, "Jens")) == "Urlaub · Vertretung: Jens"
+    assert "absence" not in editing.set_absence(away, None) and "deputy" not in editing.set_absence(editing.set_deputy(away, "J"), None)
 
 
 def main():

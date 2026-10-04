@@ -18,6 +18,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -119,11 +120,22 @@ private fun DrawScope.drawGlyph(glyph: Glyph, color: Color) {
     }
 }
 
+/** Diagonal stripes over an absence (as on Ubuntu), so it reads as "away" at a glance. */
+fun DrawScope.stripes(color: Color) {
+    val step = 7.dp.toPx()
+    var x = -size.height
+    while (x < size.width) {
+        drawLine(color.copy(alpha = 0.3f), Offset(x, size.height), Offset(x + size.height, 0f), 2.dp.toPx())
+        x += step
+    }
+}
+
 /** An event as a small tinted pill (month view): calendar color, title in a deep shade of it. */
 @Composable
-fun EventPill(title: String, color: Color, modifier: Modifier = Modifier, height: Dp = 18.dp, fontSize: Float = 11f) {
+fun EventPill(title: String, color: Color, modifier: Modifier = Modifier, height: Dp = 18.dp, fontSize: Float = 11f, striped: Boolean = false) {
     val colors = palette()
-    Box(modifier.height(height).clip(RoundedCornerShape(5.dp)).background(colors.eventFill(color)).padding(horizontal = 4.dp),
+    Box(modifier.height(height).clip(RoundedCornerShape(5.dp)).background(colors.eventFill(color))
+        .then(if (striped) Modifier.drawBehind { stripes(color) } else Modifier).padding(horizontal = 4.dp),
         contentAlignment = Alignment.CenterStart) {
         BasicText(title, style = style(fontSize, 600, colors.eventText(color)), maxLines = 1, softWrap = false,
             overflow = androidx.compose.ui.text.style.TextOverflow.Clip)

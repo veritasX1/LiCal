@@ -13,7 +13,7 @@ CASES = [
     # The Mac handbook's examples.
     ("Party 6. Feb", {"title": "Party", "allDay": True, "start": "2027-02-06", "end": "2027-02-07"}),
     ("Fußballspiel Samstag von 11–13 Uhr", {"title": "Fußballspiel", "allDay": False, "start": "2026-10-10T11:00", "end": "2026-10-10T13:00"}),
-    ("Urlaub in Paris Mo–Fr", {"title": "Urlaub in Paris", "allDay": True, "start": "2026-10-05", "end": "2026-10-10"}),
+    ("Urlaub in Paris Mo–Fr", {"title": "Urlaub in Paris", "allDay": True, "start": "2026-10-05", "end": "2026-10-10", "absence": "urlaub"}),
     ("Film heute Abend um 19 Uhr", {"title": "Film", "allDay": False, "start": "2026-10-04T19:00", "end": "2026-10-04T20:00"}),
     ("Frühstück", {"title": "Frühstück", "allDay": False, "start": "2026-10-04T09:00", "end": "2026-10-04T10:00"}),
     ("Mittagessen mit Jens Dienstag", {"title": "Mittagessen mit Jens", "allDay": False, "start": "2026-10-06T12:00", "end": "2026-10-06T13:00"}),
@@ -28,6 +28,12 @@ CASES = [
     ("Release 2.2", {"title": "Release 2.2", "allDay": True, "start": "2026-10-04", "end": "2026-10-05"}),
     ("Termin um 3 Uhr nachmittag", {"title": "Termin", "allDay": False, "start": "2026-10-04T15:00", "end": "2026-10-04T16:00"}),
     ("Geburtstag Erika 8. Oktober", {"title": "Geburtstag Erika", "allDay": True, "start": "2026-10-08", "end": "2026-10-09"}),
+    # Absences with a deputy (card 471febc2).
+    ("Urlaub Mo–Fr Vertretung Jens", {"title": "Urlaub", "allDay": True, "start": "2026-10-05", "end": "2026-10-10", "absence": "urlaub", "deputy": "Jens"}),
+    ("krank heute", {"title": "krank", "allDay": True, "start": "2026-10-04", "end": "2026-10-05", "absence": "krank"}),
+    ("Homeoffice Freitag", {"title": "Homeoffice", "allDay": True, "start": "2026-10-09", "end": "2026-10-10", "absence": "homeoffice"}),
+    ("Fortbildung Excel 14.10. vertreten durch Sabine Weber", {"title": "Fortbildung Excel", "allDay": True, "start": "2026-10-14",
+                                                                "end": "2026-10-15", "absence": "weiterbildung", "deputy": "Sabine Weber"}),
 ]
 
 

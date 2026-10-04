@@ -15,6 +15,65 @@ REPEATS = (
 )
 
 
+# Absences (card 471febc2): key, label, and whether the person is away (not reachable as usual).
+ABSENCES = (
+    ("urlaub", "Urlaub", True),
+    ("krank", "Krank", True),
+    ("weiterbildung", "Weiterbildung", True),
+    ("freistellung", "Freistellung", True),
+    ("abwesend", "Abwesend", True),
+    ("dienstreise", "Dienstreise", True),
+    ("anderer_ort", "An einem anderen Ort tätig", False),
+    ("homeoffice", "Im Homeoffice", False),
+    ("office", "Im Office", False),
+    ("anwesend", "Anwesend", False),
+)
+ABSENCE_LABELS = {key: label for key, label, _away in ABSENCES}
+
+
+def set_absence(event, kind):
+    """Make an event an absence of this kind (None: an ordinary event again). An absence is all-day;
+    an empty or generic title becomes the kind's name."""
+    result = dict(event)
+    if kind is None:
+        result.pop("absence", None)
+        result.pop("deputy", None)
+        return result
+    result = set_all_day(result, True)
+    result["absence"] = kind
+    if result.get("title", "") in ("", "Neuer Termin") or result.get("title") in ABSENCE_LABELS.values():
+        result["title"] = ABSENCE_LABELS.get(kind, kind)
+    return result
+
+
+def set_deputy(event, name):
+    """Who stands in (a name, later a team member); empty: nobody."""
+    result = dict(event)
+    if name and name.strip():
+        result["deputy"] = name.strip()
+    else:
+        result.pop("deputy", None)
+    return result
+
+
+def absence_weeks(event, weeks):
+    """The quick choices "1–4 Wochen": all-day from the start, so many weeks long."""
+    result = set_all_day(event, True)
+    first = parse(result["start"])
+    result["end"] = stamp(first + timedelta(days=7 * weeks))
+    return result
+
+
+def absence_text(event):
+    """"Urlaub · Vertretung: Jens" for views and lists ("" for an ordinary event)."""
+    if not event.get("absence"):
+        return ""
+    text = ABSENCE_LABELS.get(event["absence"], event["absence"])
+    if event.get("deputy"):
+        text += f" · Vertretung: {event['deputy']}"
+    return text
+
+
 def new_event(day, now, calendar, event_id, hour=None):
     """A new event like Apple's: on today the next full hour, on another day 9:00 (or the hour that was
     double-clicked), one hour long, titled "Neuer Termin"."""

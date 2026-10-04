@@ -144,6 +144,34 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                         draft = draft.copy(rrule = Editing.REPEATS[index].first, exdates = emptyList())
                     }
                 }
+                // Absence with a deputy (card 471febc2): Urlaub, Krank … – all-day, quick lengths. Only in
+                // LiCal's own calendars: Google and other phone calendars have no field for it (it would be lost).
+                if (!draft.calendar.startsWith(DEVICE)) Spacer(Modifier.height(18.dp))
+                if (!draft.calendar.startsWith(DEVICE)) Group(groupBackground) {
+                    val labels = listOf("Keine") + Editing.ABSENCES.map { it.label }
+                    MenuRow("Abwesenheit", if (draft.absence == null) "Keine" else Editing.absenceLabel(draft.absence), labels, enabled = !readOnly) { index ->
+                        draft = Editing.setAbsence(draft, if (index == 0) null else Editing.ABSENCES[index - 1].key)
+                    }
+                    if (draft.absence != null) {
+                        Divider(colors)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            BasicText("Vertretung", style = style(17f, 400, colors.label), modifier = Modifier.width(110.dp))
+                            BasicTextField(draft.deputy ?: "", { draft = Editing.setDeputy(draft, it).copy(deputy = it.ifEmpty { null }) },
+                                textStyle = style(17f, 400, colors.label), singleLine = true, cursorBrush = SolidColor(colors.red),
+                                modifier = Modifier.weight(1f).semantics { contentDescription = "Vertretung" },
+                                decorationBox = { inner -> if ((draft.deputy ?: "").isEmpty()) BasicText("Name", style = style(17f, 400, colors.tertiary)); inner() })
+                        }
+                        Divider(colors)
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            for (weeks in 1..4) {
+                                BasicText("$weeks Wo.", style = style(15f, 500, colors.red).copy(textAlign = TextAlign.Center), maxLines = 1,
+                                    modifier = Modifier.weight(1f).clip(RoundedCornerShape(8.dp)).background(colors.red.copy(alpha = 0.12f))
+                                        .clickable { draft = Editing.absenceWeeks(draft, weeks) }
+                                        .semantics { contentDescription = if (weeks == 1) "1 Woche" else "$weeks Wochen" }.padding(vertical = 8.dp))
+                            }
+                        }
+                    }
+                }
                 if (series?.rrule != null && !request.isNew) BasicText("Änderungen gelten für alle Termine dieser Serie.",
                     style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 16.dp, top = 6.dp))
                 Spacer(Modifier.height(18.dp))

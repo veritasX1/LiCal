@@ -80,6 +80,28 @@ class EditorFlowTest {
     }
 
     @Test
+    fun absenceWithDeputy() {
+        val store = Store(null)
+        val day = LocalDate.now().plusDays(3)
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
+        compose.onNodeWithContentDescription("Neuer Termin").performClick()
+        compose.onNodeWithText("Abwesenheit").performClick()
+        compose.onNodeWithText("Urlaub").performClick()
+        compose.onNodeWithContentDescription("Vertretung").performTextReplacement("Jens")
+        compose.onNodeWithContentDescription("2 Wochen").performClick()
+        shot("blatt-abwesenheit")
+        compose.onNodeWithContentDescription("Sichern").performClick()
+        compose.waitForIdle()
+        val event = store.events.single()
+        assertEquals("urlaub", event.absence)
+        assertEquals("Jens", event.deputy)
+        assertEquals("Urlaub", event.title)  // the empty title becomes the kind's name
+        assertTrue(event.allDay)
+        assertEquals(day.toString(), event.start)
+        assertEquals(day.plusDays(14).toString(), event.end)
+    }
+
+    @Test
     fun pictureLight() = picture(false)
 
     @Test

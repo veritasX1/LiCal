@@ -13,6 +13,36 @@ object Editing {
 
     private fun stamp(at: LocalDateTime) = Rules.stamp(Moment(at, true))
 
+    /** Absences (card 471febc2): key, label, away. Same list as editing.ABSENCES on Ubuntu. */
+    data class Absence(val key: String, val label: String, val away: Boolean)
+    val ABSENCES = listOf(Absence("urlaub", "Urlaub", true), Absence("krank", "Krank", true), Absence("weiterbildung", "Weiterbildung", true),
+        Absence("freistellung", "Freistellung", true), Absence("abwesend", "Abwesend", true), Absence("dienstreise", "Dienstreise", true),
+        Absence("anderer_ort", "An einem anderen Ort tätig", false), Absence("homeoffice", "Im Homeoffice", false),
+        Absence("office", "Im Office", false), Absence("anwesend", "Anwesend", false))
+    fun absenceLabel(key: String?) = ABSENCES.firstOrNull { it.key == key }?.label ?: key ?: ""
+
+    /** Make an event an absence (null: ordinary again); all-day; a generic title becomes the kind's name. */
+    fun setAbsence(event: Event, kind: String?): Event {
+        if (kind == null) return event.copy(absence = null, deputy = null)
+        val allDay = setAllDay(event, true)
+        val generic = allDay.title.isEmpty() || allDay.title == "Neuer Termin" || ABSENCES.any { it.label == allDay.title }
+        return allDay.copy(absence = kind, title = if (generic) absenceLabel(kind) else allDay.title)
+    }
+
+    fun setDeputy(event: Event, name: String?) = event.copy(deputy = name?.trim()?.ifEmpty { null })
+
+    /** "1–4 Wochen": all-day from the start, so many weeks long. */
+    fun absenceWeeks(event: Event, weeks: Int): Event {
+        val allDay = setAllDay(event, true)
+        return allDay.copy(end = Rules.stamp(Rules.parse(allDay.start).date.plusDays(7L * weeks)))
+    }
+
+    /** "Urlaub · Vertretung: Jens" ("" for an ordinary event). */
+    fun absenceText(event: Event): String {
+        if (event.absence == null) return ""
+        return absenceLabel(event.absence) + (event.deputy?.let { " · Vertretung: $it" } ?: "")
+    }
+
     /** On today the next full hour, on another day 9:00 (or the hour given), one hour, "Neuer Termin". */
     fun newEvent(day: LocalDate, now: LocalDateTime, calendar: String, id: String, hour: Int? = null): Event {
         val h = hour ?: if (day == now.toLocalDate()) minOf(23, now.hour + 1) else 9

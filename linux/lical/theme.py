@@ -154,3 +154,20 @@ WEEKDAYS_LETTER = ("M", "D", "M", "D", "F", "S", "S")
 
 if os.environ.get("LICAL_NO_FONT") != "1":
     load_font()
+
+
+def hatch(cr, x, y, width, height, color, alpha=0.35):
+    """Diagonal stripes over an absence (Urlaub, Krank …), so it reads as "away" at a glance."""
+    cr.save()
+    rounded(cr, x, y, width, height, 4)
+    cr.clip()
+    cr.set_source_rgba(*color, alpha)
+    cr.set_line_width(2)
+    step = 7
+    position = x - height
+    while position < x + width:
+        cr.move_to(position, y + height)
+        cr.line_to(position + height, y)
+        position += step
+    cr.stroke()
+    cr.restore()

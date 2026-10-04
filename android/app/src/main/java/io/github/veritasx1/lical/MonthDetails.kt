@@ -118,6 +118,7 @@ fun MonthDetails(store: Store, day: LocalDate, onDay: (LocalDate) -> Unit, onMon
                     Box(Modifier.width(3.dp).height(34.dp).clip(RoundedCornerShape(1.5.dp)).background(color))
                     Column(Modifier.padding(start = 10.dp).weight(1f)) {
                         BasicText(item.title, style = style(15f, 500, colors.label), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        if (item.event.absence != null) BasicText(Editing.absenceText(item.event), style = style(12f, 400, colors.secondary), maxLines = 1)
                         if (item.event.location.isNotEmpty()) BasicText(item.event.location, style = style(12f, 400, colors.secondary), maxLines = 1)
                     }
                 }

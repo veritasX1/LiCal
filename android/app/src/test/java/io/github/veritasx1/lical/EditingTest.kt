@@ -43,6 +43,13 @@ class EditingTest {
                     Store.eventFrom(case.getJSONObject("series")), case.getString("occurrence"), Store.eventFrom(case.getJSONObject("edited")))))
                 "skip" -> assertEquals(label, canonical(case.getJSONObject("result")),
                     json(Editing.skipOccurrence(Store.eventFrom(case.getJSONObject("series")), case.getString("occurrence"))))
+                "absence" -> assertEquals(label, canonical(case.getJSONObject("result")), json(Editing.setAbsence(
+                    Store.eventFrom(case.getJSONObject("event")), if (case.isNull("absence")) null else case.getString("absence"))))
+                "deputy" -> assertEquals(label, canonical(case.getJSONObject("result")),
+                    json(Editing.setDeputy(Store.eventFrom(case.getJSONObject("event")), case.getString("name"))))
+                "weeks" -> assertEquals(label, canonical(case.getJSONObject("result")),
+                    json(Editing.absenceWeeks(Store.eventFrom(case.getJSONObject("event")), case.getInt("weeks"))))
+                "absence_text" -> assertEquals(label, case.getString("result"), Editing.absenceText(Store.eventFrom(case.getJSONObject("event"))))
                 else -> error("unbekannter Fall")
             }
         }
