@@ -114,3 +114,19 @@ window, .lical-content, .lical-toolbar {
 .lical-dark .lical-glass { background-color: rgba(120, 120, 128, 0.24); color: #f5f5f7; }
 .lical-dark .lical-glass:hover { background-color: rgba(120, 120, 128, 0.34); }
 .lical-dark .lical-title, .lical-dark .lical-sidebar-row { color: #f5f5f7; }
+
+/* Inspector (macOS): a light popover, title large, labels right-aligned in gray. */
+.lical-inspector > contents { padding: 0; border-radius: 12px; }
+.lical-inspector-title { font-size: 17px; font-weight: 600; min-height: 30px; }
+.lical-inspector-place { font-size: 13px; color: rgba(60, 60, 67, 0.75); }
+.lical-inspector-label { font-size: 12px; color: rgba(60, 60, 67, 0.6); }
+.lical-inspector-notes, .lical-inspector-notes text { background: none; font-size: 13px; }
+.lical-inspector-hint { font-size: 13px; color: rgba(60, 60, 67, 0.4); margin-left: 4px; margin-top: 4px; }
+.lical-field { min-height: 26px; padding: 0 6px; font-size: 13px; font-feature-settings: "tnum"; }
+.lical-delete { color: #ff3b30; font-size: 13px; padding: 2px 6px; }
+.lical-dark .lical-inspector-place { color: rgba(235, 235, 245, 0.7); }
+.lical-dark .lical-inspector-label, .lical-dark .lical-inspector-hint { color: rgba(235, 235, 245, 0.5); }
+.lical-dark .lical-delete { color: #ff453a; }
+.lical-inspector entry.flat, .lical-inspector entry.flat:focus-within { outline: none; box-shadow: none; background: none; }
+.lical-inspector dropdown > button { font-weight: 400; font-size: 13px; min-height: 26px; padding: 0 8px; }
+.lical-inspector dropdown > button label { font-weight: 400; }

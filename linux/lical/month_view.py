@@ -20,8 +20,10 @@ TOP = 30          # space for the day number above the first event row
 class MonthView(Gtk.DrawingArea):
     __gsignals__ = {
         "day-selected": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
-        "day-activated": (GObject.SignalFlags.RUN_FIRST, None, (object,)),       # double click: new event
-        "event-activated": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),  # occurrence, area (x, y, w, h)
+        "day-activated": (GObject.SignalFlags.RUN_FIRST, None, (object,)),       # double click on a day: new event
+        "more-activated": (GObject.SignalFlags.RUN_FIRST, None, (object,)),      # "N weitere": the day view
+        "event-activated": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),  # click: selected; occurrence, area (x, y, w, h)
+        "event-opened": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),     # double click: the inspector
         "month-changed": (GObject.SignalFlags.RUN_FIRST, None, (int,)),         # wheel: ±1
     }
 
@@ -31,6 +33,7 @@ class MonthView(Gtk.DrawingArea):
         self.month = date.today().replace(day=1)
         self.selected_day = date.today()
         self.selected_key = None
+        self.selected_item = None
         self.areas = []
         self.set_draw_func(self.draw)
         click = Gtk.GestureClick()
@@ -156,6 +159,10 @@ class MonthView(Gtk.DrawingArea):
 
     # ------------------------------------------------------------------
 
+    def area_of(self, key):
+        """Where an occurrence is drawn (for the inspector's arrow), or None."""
+        return next(((ax, ay, aw, ah) for kind, payload, ax, ay, aw, ah in self.areas if kind == "event" and payload["key"] == key), None)
+
     def hit(self, x, y):
         for area in reversed(self.areas):
             kind, payload, ax, ay, aw, ah = area
@@ -171,16 +178,21 @@ class MonthView(Gtk.DrawingArea):
         kind, payload, ax, ay, aw, ah = area
         if kind == "event":
             self.selected_key = payload["key"]
+            self.selected_item = payload
             self.selected_day = rules.days_covered(payload)[0]
             self.queue_draw()
-            self.emit("event-activated", payload, (ax, ay, aw, ah))
+            self.emit("event-opened" if presses == 2 else "event-activated", payload, (ax, ay, aw, ah))
+            return
+        if kind == "more":
+            self.emit("more-activated", payload)
             return
         day = payload
         self.selected_key = None
+        self.selected_item = None
         self.selected_day = day
         self.queue_draw()
         self.emit("day-selected", day)
-        if presses == 2 or kind == "more":
+        if presses == 2:
             self.emit("day-activated", day)
 
 

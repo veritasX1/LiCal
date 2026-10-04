@@ -7,9 +7,13 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, GLib, Gtk
 
-from . import rules, theme
+import uuid
+from datetime import datetime
+
+from . import editing, rules, theme
+from .inspector import Inspector, ask_delete
 from .month_view import MonthView
 from .sidebar import Sidebar
 from .timeline_view import TimelineView
@@ -80,6 +84,7 @@ class CalendarWindow(Adw.ApplicationWindow):
                                                tooltip_text="Kalenderliste", valign=Gtk.Align.CENTER)
         header.pack_start(self.sidebar_button)
         new = glass_button("list-add-symbolic", "Neuer Termin")
+        new.connect("clicked", lambda _b: self.create_event(self.day))
         header.pack_start(new)
         self.segmented = Segmented(MODES, self.set_mode)
         header.set_title_widget(self.segmented)
@@ -117,7 +122,15 @@ class CalendarWindow(Adw.ApplicationWindow):
         self.year_view.connect("day-activated", lambda _v, day: (self.go_to(day), self.set_mode("day")))
         self.year_view.connect("month-activated", lambda _v, day: (self.go_to(day), self.set_mode("month")))
         self.year_view.connect("year-changed", lambda _v, step: self.step(step))
-        self.month_view.connect("day-activated", lambda _v, day: (self.go_to(day), self.set_mode("day")))
+        self.month_view.connect("day-activated", lambda _v, day: self.create_event(day))
+        self.month_view.connect("more-activated", lambda _v, day: (self.go_to(day), self.set_mode("day")))
+        for view in (self.month_view, self.week_view, self.day_view):
+            view.connect("event-opened", lambda view, item, _area: self.open_inspector(view, item))
+        for view in (self.week_view, self.day_view):
+            view.connect("slot-activated", lambda _v, moment: self.create_event(moment.date(), moment.hour))
+        keys = Gtk.EventControllerKey()
+        keys.connect("key-pressed", self.on_key)
+        self.add_controller(keys)
         self.stack.add_named(self.week_view, "week")
         self.stack.add_named(self.day_view, "day")
         self.stack.add_named(self.year_view, "year")
@@ -161,6 +174,93 @@ class CalendarWindow(Adw.ApplicationWindow):
         else:
             self.day += timedelta(days=direction)
         self.refresh()
+
+    # ---- events: open, create, delete ----
+
+    def current_view(self):
+        return {"month": self.month_view, "week": self.week_view, "day": self.day_view}.get(self.mode)
+
+    def open_inspector(self, view, item):
+        """The inspector next to the event, as on the Mac (the arrow points at it)."""
+        from gi.repository import Gdk
+        area = view.area_of(item["key"]) if view is not None else None
+        if area is None:
+            return
+        if len(area) == 5:  # timeline: (in_header, x, y, w, h)
+            in_header, x, y, w, h = area
+            target = view.header if in_header else view.body
+        else:
+            x, y, w, h = area
+            target = view
+        inspector = Inspector(self, self.store, item)
+        inspector.set_parent(target)
+        inspector.set_pointing_to(Gdk.Rectangle(x=int(x), y=int(y), width=int(w), height=int(h)))
+        inspector.set_position(Gtk.PositionType.RIGHT)
+        inspector.connect("closed", lambda popover: GLib.idle_add(lambda: popover.unparent() and False))
+        inspector.popup()
+        self.inspector = inspector
+        if not item.get("title") or item.get("title") == "Neuer Termin":
+            inspector.title.grab_focus()
+            inspector.title.select_region(0, -1)
+
+    def create_event(self, day, hour=None):
+        """＋ or a double click: "Neuer Termin" in the first visible calendar, then straight into the inspector."""
+        calendar = next((c["id"] for c in self.store.calendars if c.get("visible", True)), self.store.calendars[0]["id"])
+        event = editing.new_event(day, datetime.now(), calendar, uuid.uuid4().hex, hour)
+        self.store.put(event)
+        if self.mode == "year":
+            self.go_to(day)
+            self.set_mode("day")
+        else:
+            self.go_to(day)
+        view = self.current_view()
+        key = f"{event['id']}@{event['start']}"
+        item = next((i for i in self.store.occurrences(day, day + timedelta(days=1)) if i["key"] == key), None)
+
+        if view is None or item is None:
+            return
+        view.selected_key = key
+        view.selected_item = item
+        tries = {"left": 40}
+
+        def open_when_drawn():
+            # The inspector points at the event, so wait until the view has drawn it.
+            tries["left"] -= 1
+            if view.area_of(key) is None and tries["left"] > 0:
+                return True
+            self.open_inspector(view, item)
+            return False
+        GLib.timeout_add(25, open_when_drawn)
+
+    def delete_occurrence(self, event_id, occurrence_start):
+        series = next((event for event in self.store.events if event["id"] == event_id), None)
+        if series is None:
+            return
+        if not series.get("rrule"):
+            self.store.delete(event_id)
+            return
+
+        def choice(response):
+            if response == "one":
+                self.store.put(editing.skip_occurrence(series, occurrence_start))
+            elif response == "all":
+                self.store.delete(event_id)
+        self.delete_dialog = ask_delete(self, series.get("title", ""), choice)
+
+    def on_key(self, _controller, keyval, _code, _state):
+        from gi.repository import Gdk
+        view = self.current_view()
+        item = getattr(view, "selected_item", None) if view is not None else None
+        focus = self.get_focus()
+        if isinstance(focus, (Gtk.Text, Gtk.TextView, Gtk.Entry)):
+            return False
+        if item and keyval in (Gdk.KEY_Delete, Gdk.KEY_BackSpace):
+            self.delete_occurrence(item["id"], item["start"])
+            return True
+        if item and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
+            self.open_inspector(view, item)
+            return True
+        return False
 
     def go_to(self, day):
         self.day = day

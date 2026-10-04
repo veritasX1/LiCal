@@ -21,6 +21,7 @@ class TimelineView(Gtk.Box):
     __gsignals__ = {
         "day-selected": (GObject.SignalFlags.RUN_FIRST, None, (object,)),
         "event-activated": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),
+        "event-opened": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),
         "slot-activated": (GObject.SignalFlags.RUN_FIRST, None, (object,)),  # double click on an empty hour: datetime
     }
 
@@ -30,6 +31,7 @@ class TimelineView(Gtk.Box):
         self.days = days
         self.first = date.today()
         self.selected_key = None
+        self.selected_item = None
         self.header_areas = []
         self.body_areas = []
         self.header = Gtk.DrawingArea(hexpand=True)
@@ -260,7 +262,7 @@ class TimelineView(Gtk.Box):
         if area is None:
             return
         if area[0] == "event":
-            self.select(area[1], area)
+            self.select(area[1], area, presses, header=True)
         else:
             self.emit("day-selected", area[1])
 
@@ -269,9 +271,10 @@ class TimelineView(Gtk.Box):
         if area is None:
             return
         if area[0] == "event":
-            self.select(area[1], area)
+            self.select(area[1], area, presses)
             return
         self.selected_key = None
+        self.selected_item = None
         self.header.queue_draw()
         self.body.queue_draw()
         if presses == 2:
@@ -279,8 +282,17 @@ class TimelineView(Gtk.Box):
             day = area[1]
             self.emit("slot-activated", datetime(day.year, day.month, day.day) + timedelta(minutes=minutes))
 
-    def select(self, item, area):
+    def select(self, item, area, presses=1, header=False):
         self.selected_key = item["key"]
+        self.selected_item = item
         self.header.queue_draw()
         self.body.queue_draw()
-        self.emit("event-activated", item, area[2:])
+        self.emit("event-opened" if presses == 2 else "event-activated", item, (header,) + tuple(area[2:]))
+
+    def area_of(self, key):
+        """(in_header, x, y, w, h) of an occurrence, or None."""
+        for in_header, areas in ((True, self.header_areas), (False, self.body_areas)):
+            for kind, payload, ax, ay, aw, ah in areas:
+                if kind == "event" and payload["key"] == key:
+                    return (in_header, ax, ay, aw, ah)
+        return None
