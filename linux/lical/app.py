@@ -26,6 +26,7 @@ class Application(Adw.Application):
     def __init__(self, store=None, application_id=APP_ID):
         super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.store = store
+        self.new_event = "--neuer-termin" in sys.argv
 
     def do_activate(self):
         window = self.get_active_window()
@@ -33,11 +34,25 @@ class Application(Adw.Application):
             load_css()
             window = CalendarWindow(self, self.store or Store())
         window.present()
+        if self.new_event:
+            self.new_event = False
+            from gi.repository import GLib
+            GLib.timeout_add(300, lambda: window.show_quick_add() and False)
 
 
 def main():
-    """LICAL_DEMO=1: a look with example events in a temporary folder – real data stays untouched."""
+    """LICAL_DEMO=1: a look with example events in a temporary folder – real data stays untouched.
+    --icon: only renew the launcher icon (today's date); --neuer-termin: open with ＋."""
     import os
+    if "--icon" in sys.argv:
+        from . import icon
+        icon.update()
+        return 0
+    try:
+        from . import icon
+        icon.update()
+    except Exception as error:
+        print("LiCal: Icon nicht erneuert:", error)
     store = None
     if os.environ.get("LICAL_DEMO") == "1":
         import tempfile
@@ -47,4 +62,4 @@ def main():
         store.events = demo_events(date.today())
         store.save()
         return Application(store, application_id=APP_ID + ".Demo").run(sys.argv[:1])
-    return Application(store).run(sys.argv)
+    return Application(store).run([arg for arg in sys.argv if arg != "--neuer-termin"])
