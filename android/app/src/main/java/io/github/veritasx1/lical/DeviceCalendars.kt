@@ -24,6 +24,8 @@ const val DEVICE = "dev:"
 /** The phone's calendars through Android's calendar provider. The conversions are plain functions
  *  (DeviceMapping) so they can be tested without the provider. */
 class DeviceCalendars(private val context: Context) {
+    private val NOTIFYING = listOf(CalendarContract.Reminders.METHOD_DEFAULT, CalendarContract.Reminders.METHOD_ALERT)
+
     fun permitted() = context.checkSelfPermission(Manifest.permission.READ_CALENDAR) == PackageManager.PERMISSION_GRANTED
 
     fun writable() = context.checkSelfPermission(Manifest.permission.WRITE_CALENDAR) == PackageManager.PERMISSION_GRANTED
@@ -79,8 +81,33 @@ class DeviceCalendars(private val context: Context) {
                 if (!c.moveToFirst()) null
                 else DeviceMapping.event(id, c.getLong(0), c.getString(1) ?: "", c.getString(2) ?: "", c.getString(3) ?: "", c.getInt(4) == 1,
                     c.getLong(5), if (c.isNull(6)) null else c.getLong(6), c.getString(7), c.getString(8), c.getString(9), ZoneId.systemDefault())
+                    .copy(alerts = reminders(id))
             }
         }.getOrNull()
+    }
+
+    /** The event's alerts (notification reminders; e-mail ones are left alone), soonest-before first. */
+    fun reminders(id: Long): List<Int> {
+        val result = mutableListOf<Int>()
+        runCatching {
+            context.contentResolver.query(CalendarContract.Reminders.CONTENT_URI, arrayOf(CalendarContract.Reminders.MINUTES, CalendarContract.Reminders.METHOD),
+                "${CalendarContract.Reminders.EVENT_ID} = ?", arrayOf(id.toString()), "${CalendarContract.Reminders.MINUTES} ASC")?.use { c ->
+                while (c.moveToNext()) if (c.getInt(1) in NOTIFYING) result.add(c.getInt(0))
+            }
+        }
+        return result.distinct()
+    }
+
+    /** Write the alerts – only when they changed, and only the notification ones (DAVx⁵ takes them to Google). */
+    private fun writeReminders(id: Long, alerts: List<Int>) {
+        if (reminders(id) == alerts) return
+        context.contentResolver.delete(CalendarContract.Reminders.CONTENT_URI,
+            "${CalendarContract.Reminders.EVENT_ID} = ? AND ${CalendarContract.Reminders.METHOD} IN (${NOTIFYING.joinToString()})", arrayOf(id.toString()))
+        for (minutes in alerts) context.contentResolver.insert(CalendarContract.Reminders.CONTENT_URI, ContentValues().apply {
+            put(CalendarContract.Reminders.EVENT_ID, id)
+            put(CalendarContract.Reminders.MINUTES, minutes)
+            put(CalendarContract.Reminders.METHOD, CalendarContract.Reminders.METHOD_ALERT)
+        })
     }
 
     /** Write an event to a phone calendar: new (id without a number) or changed. Returns its id. */
@@ -96,13 +123,14 @@ class DeviceCalendars(private val context: Context) {
             }
         }
         val number = event.id.removePrefix(DEVICE).toLongOrNull()
-        return if (number != null && event.id.startsWith(DEVICE)) {
+        val id = if (number != null && event.id.startsWith(DEVICE)) {
             context.contentResolver.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, number), values, null, null)
-            event.id
+            number
         } else {
-            val uri = context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)
-            DEVICE + (uri?.lastPathSegment ?: "")
+            context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
         }
+        if (id != null) runCatching { writeReminders(id, event.alerts) }
+        return DEVICE + (id ?: "")
     }
 
     fun delete(id: String) {

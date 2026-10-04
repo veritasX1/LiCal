@@ -63,7 +63,9 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
             editing = EditRequest(Editing.newEvent(on, java.time.LocalDateTime.now(), calendar, java.util.UUID.randomUUID().toString().replace("-", ""), hour), null, true)
         }
         fun edit(item: Occurrence) {
-            editing = EditRequest(item.event.copy(start = item.start, end = item.end), item.start, false)
+            // A phone calendar's occurrence carries no alerts: take them from the stored event.
+            val alerts = if (item.event.id.startsWith(DEVICE)) store.event(item.event.id)?.alerts ?: emptyList() else item.event.alerts
+            editing = EditRequest(item.event.copy(start = item.start, end = item.end, alerts = alerts), item.start, false)
         }
         val monthList = rememberLazyListState()
         Box(Modifier.fillMaxSize()) {

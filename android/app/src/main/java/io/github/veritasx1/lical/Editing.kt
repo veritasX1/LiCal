@@ -88,9 +88,10 @@ object Editing {
             val end = Rules.parse(event.end)
             val first = start.date
             val last = if (end.at.toLocalTime() != LocalTime.MIDNIGHT || end.date == first) end.date else end.date.minusDays(1)
-            event.copy(allDay = true, start = Rules.stamp(first), end = Rules.stamp(maxOf(first, last).plusDays(1)))
+            event.copy(allDay = true, start = Rules.stamp(first), end = Rules.stamp(maxOf(first, last).plusDays(1)), alerts = emptyList())
         } else {
-            event.copy(allDay = false, start = stamp(start.date.atTime(9, 0)), end = stamp(start.date.atTime(10, 0)))
+            // Alerts start over: the choices differ (like Apple).
+            event.copy(allDay = false, start = stamp(start.date.atTime(9, 0)), end = stamp(start.date.atTime(10, 0)), alerts = emptyList())
         }
     }
 

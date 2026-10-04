@@ -35,6 +35,9 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     var deviceCalendars: List<DeviceCalendar> = emptyList()
         private set
 
+    /** Called after LiCal's own events were written (alerts are set again). */
+    var onSaved: (() -> Unit)? = null
+
     /** Called once the phone's calendars may be read (start watching them for changes). */
     var onDeviceAllowed: (() -> Unit)? = null
 
@@ -127,6 +130,7 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
         val temporary = File(target.parentFile, target.name + ".tmp")
         temporary.writeText(data.toString(1))
         temporary.renameTo(target)
+        onSaved?.invoke()
     }
 
     companion object {
@@ -142,6 +146,7 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
             exdates = json.optJSONArray("exdates")?.let { array -> (0 until array.length()).map { array.getString(it) } } ?: emptyList(),
             absence = json.optString("absence").ifEmpty { null },
             deputy = json.optString("deputy").ifEmpty { null },
+            alerts = json.optJSONArray("alerts")?.let { array -> (0 until array.length()).map { array.getInt(it) } } ?: emptyList(),
         )
 
         fun eventJson(event: Event): JSONObject = JSONObject().put("id", event.id).put("calendar", event.calendar).put("title", event.title)
@@ -152,6 +157,7 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
                 if (event.exdates.isNotEmpty()) put("exdates", JSONArray(event.exdates))
                 event.absence?.let { put("absence", it) }
                 event.deputy?.let { put("deputy", it) }
+                if (event.alerts.isNotEmpty()) put("alerts", JSONArray(event.alerts))
             }
 
         /** Examples around today for pictures and tests – the same as store.demo_events on Ubuntu. */

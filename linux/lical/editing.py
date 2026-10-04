@@ -126,10 +126,11 @@ def last_day(event):
 
 def set_all_day(event, on):
     """Switch between all-day and timed: all-day keeps the days; timed gets 9:00–10:00 on the first
-    day (Apple keeps the last times – we have none for an all-day event)."""
+    day (Apple keeps the last times – we have none for an all-day event). Alerts start over."""
     if bool(event.get("allDay")) == on:
         return dict(event)
     result = dict(event, allDay=on)
+    result.pop("alerts", None)  # the choices differ (Apple starts over too)
     start = parse(event["start"])
     if on:
         first = start.date()

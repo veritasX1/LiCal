@@ -7,6 +7,10 @@ import androidx.activity.enableEdgeToEdge
 import java.io.File
 
 class MainActivity : ComponentActivity() {
+    companion object {
+        const val DAY = "day"
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
@@ -25,6 +29,11 @@ class MainActivity : ComponentActivity() {
             }
         }
         store.refreshDevice()
-        setContent { LiCalApp(store) }
+        // Alerts (card 91adf47e): set the alarm now and after every change of LiCal's events.
+        store.onSaved = { Thread { Reminders.ring(applicationContext) }.start() }
+        Thread { Reminders.ring(applicationContext) }.start()
+        // Opened from a notification: show that day.
+        val day = intent.getStringExtra(DAY)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
+        setContent { if (day != null) LiCalApp(store, start = Screen.Day, startDay = day) else LiCalApp(store) }
     }
 }

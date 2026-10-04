@@ -112,6 +112,29 @@ class EditorFlowTest {
     }
 
     @Test
+    fun alerts() {
+        val store = Store(null)
+        val day = LocalDate.now().plusDays(4)
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
+        compose.onNodeWithContentDescription("Neuer Termin").performClick()
+        compose.onNodeWithContentDescription("Titel").performTextReplacement("Zahnarzt")
+        compose.onNodeWithText("Zweiter Hinweis").assertDoesNotExist()  // only once there is a first
+        compose.onNodeWithText("Hinweis").performScrollTo().performClick()
+        compose.onNodeWithText("15 Minuten vorher").performScrollTo().performClick()
+        compose.onNodeWithText("Zweiter Hinweis").performScrollTo().performClick()
+        compose.onNodeWithText("1 Tag vorher").performScrollTo().performClick()
+        shot("blatt-hinweise")
+        compose.onNodeWithContentDescription("Sichern").performClick()
+        compose.waitForIdle()
+        assertEquals(listOf(15, 1440), store.events.single().alerts)
+        // Opened again: the alerts are shown.
+        compose.onNodeWithText("Zahnarzt").performClick()
+        compose.onNodeWithText("Termin bearbeiten").assertExists()
+        compose.onNodeWithText("15 Minuten vorher", substring = true).performScrollTo().assertExists()  // the row's value
+        compose.onNodeWithText("1 Tag vorher", substring = true).performScrollTo().assertExists()
+    }
+
+    @Test
     fun pictureLight() = picture(false)
 
     @Test

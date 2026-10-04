@@ -81,6 +81,11 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
         androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
         if (granted) scanning = true else scanHint = "LiCal darf die Kamera nicht benutzen – in den Einstellungen erlauben."
     }
+    var alertHint by remember(request) { mutableStateOf<String?>(null) }
+    val notifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { granted ->
+        alertHint = if (granted) null else "Hinweise brauchen Mitteilungen – in den Einstellungen für LiCal erlauben."
+    }
     val groupBackground = if (colors.dark) Color(0xFF1C1C1E) else Color.White
     val sheetBackground = if (colors.dark) Color(0xFF000000) else Color(0xFFF2F2F7)
 
@@ -203,6 +208,28 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                     MenuRow("Kalender", calendar?.name ?: "", choices.map { it.name }, dot = colors.system(calendar?.color ?: "blue"),
                         dots = choices.map { colors.system(it.color) }, enabled = !readOnly) { index -> draft = draft.copy(calendar = choices[index].id) }
                 }
+                // Alerts (card 91adf47e) like the iPhone: "Hinweis", then "Zweiter Hinweis" once the first is set.
+                // A phone calendar's all-day event gets no "am Tag (9:00)" (Google stores no alert after the start).
+                Spacer(Modifier.height(18.dp))
+                Group(groupBackground, lock) {
+                    val options = Alerts.choices(draft.allDay).filter { !draft.calendar.startsWith(DEVICE) || it.first >= 0 }
+                    val labels = listOf("Keiner") + options.map { it.second }
+                    fun choose(slot: Int, index: Int) {
+                        val chosen = if (index == 0) null else options[index - 1].first
+                        val current = draft.alerts.map<Int, Int?> { it }.toMutableList().apply { while (size < 2) add(null) }
+                        current[slot] = chosen
+                        if (slot == 0 && chosen == null) current[1] = null
+                        draft = Alerts.setAlerts(draft, current)
+                        if (chosen != null && !draft.calendar.startsWith(DEVICE) && !Reminders.mayNotify(context) && android.os.Build.VERSION.SDK_INT >= 33)
+                            notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    MenuRow("Hinweis", Alerts.label(draft.alerts.getOrNull(0), draft.allDay), labels, enabled = !readOnly) { choose(0, it) }
+                    if (draft.alerts.isNotEmpty()) {
+                        Divider(colors)
+                        MenuRow("Zweiter Hinweis", Alerts.label(draft.alerts.getOrNull(1), draft.allDay), labels, enabled = !readOnly) { choose(1, it) }
+                    }
+                }
+                if (alertHint != null) BasicText(alertHint!!, style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 16.dp, top = 6.dp))
                 Spacer(Modifier.height(18.dp))
                 Group(groupBackground, lock) {
                     BasicTextField(draft.notes, { draft = draft.copy(notes = it) }, textStyle = style(17f, 400, colors.label),

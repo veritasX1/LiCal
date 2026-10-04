@@ -62,6 +62,8 @@ def walk(widget):
 
 class Test(app_module.Application):
     def do_activate(self):
+        if self.get_active_window() is not None:  # "--tag" while running: what the real application does
+            return app_module.Application.do_activate(self)
         try:
             self.run_checks()
             print("ok – Bedienung wie auf dem Mac (Ubuntu)")
@@ -230,6 +232,40 @@ class Test(app_module.Application):
         assert "absence" not in store.events[0] and "deputy" not in store.events[0], store.events[0]
         inspector.popdown()
 
+        # Alerts in the inspector (card 91adf47e): "Hinweis", the second row once the first is set,
+        # all-day has its own choices and starts over.
+        from lical import alerts
+        store.put({"id": "al1", "calendar": "privat", "title": "Hinweis-Test", "allDay": False, "start": f"{saturday}T15:00", "end": f"{saturday}T16:00"})
+        window.go_to(saturday)
+        key(Gdk.KEY_1, CTRL)
+        settle(0.5)
+        window.open_inspector(window.day_view, next(i for i in store.occurrences(saturday, saturday + timedelta(days=1)) if i["id"] == "al1"))
+        settle(0.4)
+        inspector = window.inspector
+        first, second = inspector.alert_boxes
+        assert not second.get_parent().get_visible()
+        labels = [label for _value, label in inspector.alert_options]
+        first.set_selected(labels.index("15 Minuten vorher"))
+        settle(0.3)
+        assert inspector.get_visible(), "Inspektor nach Hinweis-Wahl geschlossen"
+        assert store.events[-1]["alerts"] == [15], store.events[-1]
+        assert second.get_parent().get_visible()
+        second.set_selected(labels.index("1 Tag vorher"))
+        settle(0.3)
+        assert inspector.get_visible()
+        assert next(e for e in store.events if e["id"] == "al1")["alerts"] == [15, 1440]
+        if SHOTS:
+            shot(inspector, "inspektor-hinweise.png")
+        first.set_selected(0)  # "Keiner": the second goes too
+        assert "alerts" not in next(e for e in store.events if e["id"] == "al1")
+        first.set_selected(labels.index("5 Minuten vorher"))
+        inspector.all_day.set_active(True)
+        event = next(e for e in store.events if e["id"] == "al1")
+        assert event["allDay"] and "alerts" not in event, event
+        assert [label for _v, label in inspector.alert_options][1] == alerts.ALL_DAY[0][1]
+        inspector.popdown()
+        settle(0.2)
+
         # Pass an event on as a QR code (card b483dadf): only this event, notes only on request.
         from lical import ics
         share_me = {"id": "qr1", "calendar": "arbeit", "title": "Zahnarzt", "allDay": False, "start": f"{saturday}T08:30",
@@ -248,6 +284,11 @@ class Test(app_module.Application):
         assert ics.from_ics(dialog.text)["notes"] == "Privat: Krone"
         dialog.close()
         settle(0.2)
+        # A clicked notification opens LiCal on that day (lical --tag, also into an open window).
+        key(Gdk.KEY_3, CTRL)
+        self.activate_action("tag", GLib.Variant("s", (saturday + timedelta(days=3)).isoformat()))
+        settle(0.3)
+        assert window.mode == "day" and window.day == saturday + timedelta(days=3), (window.mode, window.day)
         if SHOTS:
             window.go_to(date.today())
             shot(window, "monat.png")

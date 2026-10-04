@@ -11,7 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
 
-from . import editing, rules, theme
+from . import alerts, editing, rules, theme
 
 
 def format_date(day):
@@ -101,6 +101,11 @@ class Inspector(Gtk.Popover):
         self.calendar = Gtk.DropDown.new_from_strings([calendar["name"] for calendar in store.calendars])
         self.calendar.set_factory(self.calendar_factory())
         self.calendar.connect("notify::selected", lambda dropdown, _p: self.set_calendar(dropdown.get_selected()))
+        # Alerts like the Mac's (card 91adf47e): "Hinweis", a second one below once the first is set.
+        self.alert_options = []
+        self.alert_boxes = [Gtk.DropDown(model=Gtk.StringList()) for _slot in range(alerts.MOST)]
+        for slot, dropdown in enumerate(self.alert_boxes):
+            dropdown.connect("notify::selected", lambda dropdown, _p, slot=slot: self.set_alert(slot, dropdown.get_selected()))
         # Absence (Urlaub, Krank …) with a deputy and quick lengths (card 471febc2).
         self.absence = Gtk.DropDown.new_from_strings(["Keine"] + [label for _key, label, _away in editing.ABSENCES])
         self.absence.connect("notify::selected", lambda dropdown, _p: self.set_absence(dropdown.get_selected()))
@@ -114,7 +119,7 @@ class Inspector(Gtk.Popover):
             self.weeks.append(button)
         rows = [("ganztägig", [self.all_day]), ("Beginn", [self.start_date, self.start_time]),
                 ("Ende", [self.end_date, self.end_time]), ("Wiederholen", [self.repeat]), ("Kalender", [self.calendar]),
-                ("Abwesenheit", [self.absence]), ("Vertretung", [self.deputy]), ("Dauer", [self.weeks])]
+                ("Hinweis", [self.alert_boxes[0]]), ("", [self.alert_boxes[1]]), ("Abwesenheit", [self.absence]), ("Vertretung", [self.deputy]), ("Dauer", [self.weeks])]
         self.absence_rows = []
         for row, (label, widgets) in enumerate(rows):
             name = Gtk.Label(label=label, xalign=1, css_classes=["lical-inspector-label"], width_request=86)
@@ -125,6 +130,8 @@ class Inspector(Gtk.Popover):
             grid.attach(line, 1, row, 1, 1)
             if label in ("Vertretung", "Dauer"):
                 self.absence_rows += [name, line]
+            if widgets[0] is self.alert_boxes[1]:
+                self.second_alert_row = [name, line]
         box.append(grid)
         box.append(Gtk.Separator(margin_top=8, margin_bottom=6))
         self.notes = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, css_classes=["lical-inspector-notes"], top_margin=4, bottom_margin=4)
@@ -150,6 +157,10 @@ class Inspector(Gtk.Popover):
             getattr(box, f"set_margin_{side}")(12 if side in ("start", "end") else 10)
         self.set_child(box)
         self.connect("closed", lambda _p: self.flush())
+        # GTK closes a popover when a drop-down in it is shown for the very first time; so the second
+        # alert row is shown while the inspector opens and hidden right after (it then appears on demand).
+        self.first_shown = False
+        self.connect("map", lambda _p: GLib.idle_add(self.after_first_map))
         self.show_values()
 
     def calendar_factory(self):
@@ -201,7 +212,28 @@ class Inspector(Gtk.Popover):
             self.deputy.set_text(event.get("deputy", ""))
         for widget in self.absence_rows:
             widget.set_visible(bool(event.get("absence")))
+        chosen = event.get("alerts") or []
+        options = [(None, "Keiner")] + list(alerts.choices(all_day))
+        for minutes in chosen:  # a value from elsewhere keeps its own entry
+            if minutes not in [value for value, _label in options]:
+                options.append((minutes, alerts.label(minutes, all_day)))
+        if options != self.alert_options:
+            self.alert_options = options
+            for dropdown in self.alert_boxes:
+                dropdown.get_model().splice(0, dropdown.get_model().get_n_items(), [label for _value, label in options])
+        values = [value for value, _label in options]
+        for slot, dropdown in enumerate(self.alert_boxes):
+            current = chosen[slot] if slot < len(chosen) else None
+            dropdown.set_selected(values.index(current))
+        for widget in self.second_alert_row:
+            widget.set_visible(bool(chosen) or not self.first_shown)
         self.updating = False
+
+    def after_first_map(self):
+        if not self.first_shown:
+            self.first_shown = True
+            self.show_values()
+        return False
 
     # ---- changing ----
 
@@ -308,6 +340,16 @@ class Inspector(Gtk.Popover):
         self.title.set_text(event.get("title", ""))
         self.show_values()
         self.flush()
+
+    def set_alert(self, slot, index):
+        if self.updating or not 0 <= index < len(self.alert_options):
+            return
+        chosen = list(self.event.get("alerts") or []) + [None] * alerts.MOST
+        chosen[slot] = self.alert_options[index][0]
+        if slot == 0 and chosen[0] is None:
+            chosen = [None]  # without a first alert there is no second (like the Mac)
+        if (alerts.set_alerts(self.event, chosen).get("alerts") or []) != (self.event.get("alerts") or []):
+            self.replace(alerts.set_alerts(self.event, chosen))
 
     def set_calendar(self, index):
         if not self.updating and 0 <= index < len(self.store.calendars):

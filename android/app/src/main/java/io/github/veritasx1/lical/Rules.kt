@@ -21,6 +21,8 @@ data class Event(
     /** An absence (Urlaub, Krank …, see Editing.ABSENCES) and who stands in. */
     val absence: String? = null,
     val deputy: String? = null,
+    /** Alerts (card 91adf47e): minutes before the start, at most two (see Alerts). */
+    val alerts: List<Int> = emptyList(),
 )
 
 /** One occurrence of an event (a repeating event has many): its own start and end, and a key. */

@@ -7,7 +7,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gdk, Gio, Gtk
+from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import theme  # noqa: F401  (registers the font)
 from .store import Store
@@ -27,6 +27,19 @@ class Application(Adw.Application):
         super().__init__(application_id=application_id, flags=Gio.ApplicationFlags.DEFAULT_FLAGS)
         self.store = store
         self.new_event = "--neuer-termin" in sys.argv
+        self.open_day = None
+        # "--tag 2026-10-07" (a notification was clicked): show that day – also in a window already open.
+        show_day = Gio.SimpleAction.new("tag", GLib.VariantType.new("s"))
+        show_day.connect("activate", lambda _action, value: self.show_day(value.get_string()))
+        self.add_action(show_day)
+
+    def show_day(self, text):
+        from datetime import date
+        try:
+            self.open_day = date.fromisoformat(text)
+        except ValueError:
+            return
+        self.activate()
 
     def do_activate(self):
         window = self.get_active_window()
@@ -34,16 +47,33 @@ class Application(Adw.Application):
             load_css()
             window = CalendarWindow(self, self.store or Store())
         window.present()
+        if self.open_day is not None:
+            day, self.open_day = self.open_day, None
+            window.set_mode("day")
+            window.go_to(day)
         if self.new_event:
             self.new_event = False
-            from gi.repository import GLib
             GLib.timeout_add(300, lambda: window.show_quick_add() and False)
 
 
 def main():
     """LICAL_DEMO=1: a look with example events in a temporary folder – real data stays untouched.
-    --icon: only renew the launcher icon (today's date); --neuer-termin: open with ＋."""
+    --icon: only renew the launcher icon (today's date); --neuer-termin: open with ＋;
+    --tag YYYY-MM-DD: open on that day; --erinnerungen: the alert service (lical-erinnerungen.service)."""
     import os
+    if "--erinnerungen" in sys.argv:
+        from . import reminders
+        reminders.run()
+        return 0
+    if "--tag" in sys.argv:
+        index = sys.argv.index("--tag")
+        day = sys.argv[index + 1] if index + 1 < len(sys.argv) else ""
+        application = Application()
+        application.register(None)
+        application.activate_action("tag", GLib.Variant("s", day))
+        if application.get_is_remote():
+            return 0
+        return application.run(sys.argv[:1])
     if "--icon" in sys.argv:
         from . import icon
         icon.update()
