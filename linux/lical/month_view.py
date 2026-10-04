@@ -35,6 +35,7 @@ class MonthView(Gtk.DrawingArea):
         self.selected_day = date.today()
         self.selected_key = None
         self.selected_item = None
+        self.mark_today = True
         self.areas = []
         self.set_draw_func(self.draw)
         click = Gtk.GestureClick()
@@ -64,7 +65,7 @@ class MonthView(Gtk.DrawingArea):
         weeks = rules.month_weeks(self.month.year, self.month.month)
         column_width = width / 7
         row_height = (height - HEADER) / len(weeks)
-        today = date.today()
+        today = date.today() if self.mark_today else None
         # Weekend columns.
         cr.set_source_rgb(*palette.weekend)
         cr.rectangle(5 * column_width, HEADER, 2 * column_width, height - HEADER)

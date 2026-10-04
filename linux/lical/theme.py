@@ -40,8 +40,12 @@ def load_font():
             print("LiCal: Schrift nicht geladen:", error)
 
 
+# Paper is white: while printing everything draws in the light colors (printing.py).
+PRINTING = False
+
+
 def dark():
-    return Adw.StyleManager.get_default().get_dark()
+    return not PRINTING and Adw.StyleManager.get_default().get_dark()
 
 
 def system(name):

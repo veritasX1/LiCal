@@ -617,6 +617,10 @@ class CalendarWindow(Adw.ApplicationWindow):
             if keyval in (Gdk.KEY_f, Gdk.KEY_F):
                 self.search_entry.grab_focus()
                 return True
+            if keyval in (Gdk.KEY_p, Gdk.KEY_P):  # print (card 7a9187d6)
+                from .printing import show_print
+                self.print_dialog = show_print(self)
+                return True
             if keyval in (Gdk.KEY_e, Gdk.KEY_E) and item:
                 self.open_inspector(view, item)
                 return True

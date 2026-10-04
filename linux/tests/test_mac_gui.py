@@ -316,6 +316,40 @@ class Test(app_module.Application):
         store.set_holidays(visible=True, state="")
         settle(0.2)
 
+        # Printing (card 7a9187d6): Ctrl+P, month landscape one page each, list with notes on request – as PDF.
+        import subprocess
+        key(Gdk.KEY_3, CTRL)
+        window.go_to(date(2026, 10, 1))
+        key(Gdk.KEY_p, CTRL)
+        settle(0.3)
+        dialog = window.print_dialog
+        dialog.controls["count"].set_value(2)
+        month_pdf = Path(SCRATCH) / "monat.pdf"
+        dialog.job().export(month_pdf)
+        info = subprocess.run(["pdfinfo", str(month_pdf)], capture_output=True, text=True).stdout
+        import re
+        assert re.search(r"Pages:\s+2\n", info) and "841.89 x 595.276" in info, info  # two A4 pages, landscape
+        text = subprocess.run(["pdftotext", "-layout", str(month_pdf), "-"], capture_output=True, text=True).stdout
+        assert "Oktober" in text and "November" in text and "Tag der Deutschen Einheit" in text, text[:500]
+        dialog.controls["view"].set_selected(1)
+        dialog.controls["notes"].set_active(True)
+        store.put({"id": "pr1", "calendar": "privat", "title": "Druckprobe", "allDay": False, "start": "2026-10-14T10:00",
+                   "end": "2026-10-14T11:00", "location": "Büro", "notes": "Unterlagen mitbringen"})
+        list_pdf = Path(SCRATCH) / "liste.pdf"
+        dialog.job().export(list_pdf)
+        text = subprocess.run(["pdftotext", "-layout", str(list_pdf), "-"], capture_output=True, text=True).stdout
+        assert "Mittwoch, 14. Oktober 2026" in text and "10:00–11:00" in text and "Druckprobe" in text and "Unterlagen mitbringen" in text, text
+        dialog.controls["notes"].set_active(False)
+        dialog.job().export(list_pdf)
+        assert "Unterlagen" not in subprocess.run(["pdftotext", str(list_pdf), "-"], capture_output=True, text=True).stdout
+        if SHOTS:
+            import shutil
+            shutil.copy(month_pdf, SHOTS / "druck-monat.pdf")
+            shutil.copy(Path(SCRATCH) / "liste.pdf", SHOTS / "druck-liste.pdf")
+            shot(dialog, "drucken.png")
+        dialog.close()
+        settle(0.2)
+
         # A clicked notification opens LiCal on that day (lical --tag, also into an open window).
         key(Gdk.KEY_3, CTRL)
         self.activate_action("tag", GLib.Variant("s", (saturday + timedelta(days=3)).isoformat()))
