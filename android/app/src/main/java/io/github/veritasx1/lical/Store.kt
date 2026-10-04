@@ -88,6 +88,12 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
 
     fun calendar(id: String) = if (id == Holidays.CALENDAR) holidayInfo() else calendars.firstOrNull { it.id == id } ?: deviceCalendars.firstOrNull { DEVICE + it.id == id }?.let(::deviceInfo)
 
+    /** Where new events go: the chosen default if it can still be written, else the first visible writable one. */
+    fun defaultCalendar(): String {
+        val writable = writableCalendars()
+        return writable.firstOrNull { it.id == Settings.defaultCalendar }?.id ?: writable.firstOrNull { it.visible }?.id ?: calendars.first().id
+    }
+
     fun isReadOnly(calendarId: String) = calendarId == Holidays.CALENDAR || calendarId.startsWith(DEVICE) && writableCalendars().none { it.id == calendarId }
 
     fun occurrences(start: LocalDate, end: LocalDate): List<Occurrence> {

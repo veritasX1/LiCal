@@ -141,3 +141,20 @@ fun EventPill(title: String, color: Color, modifier: Modifier = Modifier, height
             overflow = androidx.compose.ui.text.style.TextOverflow.Clip)
     }
 }
+
+
+/** iOS's pop-up button symbol "chevron.up.chevron.down": two small chevrons stacked, in the value's color. */
+@Composable
+fun UpDownChevron(color: androidx.compose.ui.graphics.Color, modifier: Modifier = Modifier) {
+    androidx.compose.foundation.Canvas(modifier.padding(start = 6.dp).size(width = 9.dp, height = 15.dp)) {
+        val stroke = 1.6.dp.toPx()
+        val w = size.width
+        val h = size.height
+        val style = androidx.compose.ui.graphics.drawscope.Stroke(width = stroke, cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round)
+        val up = androidx.compose.ui.graphics.Path().apply { moveTo(stroke, h * 0.40f); lineTo(w / 2, h * 0.12f); lineTo(w - stroke, h * 0.40f) }
+        val down = androidx.compose.ui.graphics.Path().apply { moveTo(stroke, h * 0.60f); lineTo(w / 2, h * 0.88f); lineTo(w - stroke, h * 0.60f) }
+        drawPath(up, color, style = style)
+        drawPath(down, color, style = style)
+    }
+}

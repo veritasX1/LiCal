@@ -64,7 +64,7 @@ private enum class Picker { None, StartDate, StartTime, EndDate, EndTime }
 fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> Unit) {
     val colors = palette()
     val series = remember(request) { store.event(request.event.id) }
-    var draft by remember(request) { mutableStateOf(if (request.isNew) request.event.copy(title = "") else request.event) }
+    var draft by remember(request) { mutableStateOf(if (request.isNew && request.event.title == "Neuer Termin") request.event.copy(title = "") else request.event) }
     val titleFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var picker by remember(request) { mutableStateOf(Picker.None) }
     var confirmDiscard by remember(request) { mutableStateOf(false) }
@@ -346,16 +346,22 @@ fun IosSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** A row that opens a short list to choose from (iOS: a pop-up menu with ⌃⌄). */
+/** A row that opens a short list to choose from (iOS: a pop-up menu with its stacked up-down chevron). */
 @Composable
 private fun MenuRow(label: String, value: String, choices: List<String>, dot: Color? = null, dots: List<Color>? = null, enabled: Boolean = true, onChoose: (Int) -> Unit) {
     val colors = palette()
     var open by remember { mutableStateOf(false) }
     Column {
         Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { open = !open }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(label, style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
-            if (dot != null) Box(Modifier.padding(end = 8.dp).size(12.dp).clip(CircleShape).background(dot))
-            BasicText("$value  ⌃⌄", style = style(17f, 400, colors.secondary))
+            // The label stays whole; a long value (an e-mail address as calendar name) is shortened with "…".
+            BasicText(label, style = style(17f, 400, colors.label), maxLines = 1, softWrap = false)
+            // The value takes the rest, flush right; only a value too long for it ends in "…".
+            Row(Modifier.weight(1f).padding(start = 12.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
+                if (dot != null) Box(Modifier.padding(end = 8.dp).size(12.dp).clip(CircleShape).background(dot))
+                BasicText(value, style = style(17f, 400, colors.secondary), maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false))
+            }
+            UpDownChevron(colors.secondary)
         }
         AnimatedVisibility(open) {
             Column(Modifier.padding(start = 14.dp)) {

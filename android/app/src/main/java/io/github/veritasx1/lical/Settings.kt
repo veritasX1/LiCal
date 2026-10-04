@@ -20,6 +20,15 @@ object Settings {
         }
     private var memoryHidden: Set<String> = emptySet()
 
+    /** Where new events go (iOS: Einstellungen › Kalender › Standardkalender); null: the first writable one. */
+    var defaultCalendar: String?
+        get() = preferences?.getString("standardkalender", null) ?: memoryDefault
+        set(value) {
+            memoryDefault = value
+            preferences?.edit()?.putString("standardkalender", value)?.apply()
+        }
+    private var memoryDefault: String? = null
+
     /** "Zeitzonen-Unterstützung" (card 7a9187d6): events may carry their own zone (iOS: Zeitzone-Override). */
     var timeZones: Boolean
         get() = preferences?.getBoolean("zeitzonen", false) ?: memoryZones

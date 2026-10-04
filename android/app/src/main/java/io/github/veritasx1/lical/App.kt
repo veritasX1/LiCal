@@ -37,6 +37,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import java.time.LocalDate
@@ -47,7 +49,8 @@ enum class Screen { Month, Day, Year }
 /** LiCal on the phone, like Apple's Calendar on the iPhone (Olaf's reference): year → month → day,
  *  a navigation bar with the red back button and ＋, a toolbar with "Heute" and "Kalender". */
 @Composable
-fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen = Screen.Month, startDay: LocalDate = LocalDate.now()) {
+fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen = Screen.Month, startDay: LocalDate = LocalDate.now(),
+             request: EditRequest? = null) {
     val colors = remember(dark) { Palette(dark) }
     CompositionLocalProvider(LocalPalette provides colors) {
         var screen by remember { mutableStateOf(start) }
@@ -57,9 +60,10 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
         var calendarsOpen by remember { mutableStateOf(false) }
         var mode by remember { mutableStateOf(Settings.monthMode) }
         var modeMenu by remember { mutableStateOf(false) }
-        var editing by remember { mutableStateOf<EditRequest?>(null) }
+        // Opened by another app ("Termin hinzufügen", an event, an .ics file): straight into the editor.
+        var editing by remember { mutableStateOf(request) }
         fun create(on: LocalDate, hour: Int? = null) {
-            val calendar = store.writableCalendars().firstOrNull { it.visible }?.id ?: store.calendars.first().id
+            val calendar = store.defaultCalendar()
             editing = EditRequest(Editing.newEvent(on, java.time.LocalDateTime.now(), calendar, java.util.UUID.randomUUID().toString().replace("-", ""), hour), null, true)
         }
         fun edit(item: Occurrence) {
@@ -232,9 +236,31 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                     }
                 }
                 HolidaysGroup(store, card)
-                // Settings (iOS: Settings › Kalender): time zone support.
+                // Settings (iOS: Settings › Kalender): default calendar, time zone support.
+                var defaultOpen by remember { mutableStateOf(false) }
+                val writable = store.writableCalendars()
+                val chosen = store.calendar(store.defaultCalendar())
                 var zones by remember { mutableStateOf(Settings.timeZones) }
                 BasicText("EINSTELLUNGEN", style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, top = 14.dp, bottom = 6.dp))
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
+                    Row(Modifier.fillMaxWidth().clickable { defaultOpen = !defaultOpen }.padding(horizontal = 16.dp, vertical = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically) {
+                        // The label stays on one line; a long name (an e-mail address) is shortened with "…".
+                        BasicText("Standardkalender", style = style(17f, 400, colors.label), maxLines = 1, softWrap = false)
+                        BasicText(chosen?.name ?: "", style = style(17f, 400, colors.secondary).copy(textAlign = TextAlign.End), maxLines = 1,
+                            overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
+                        UpDownChevron(colors.secondary)
+                    }
+                    if (defaultOpen) writable.forEach { calendar ->
+                        Row(Modifier.fillMaxWidth().clickable { Settings.defaultCalendar = calendar.id; defaultOpen = false; store.touch() }
+                            .padding(start = 32.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(Modifier.size(10.dp).clip(CircleShape).background(colors.system(calendar.color)))
+                            BasicText(calendar.name, style = style(16f, 400, colors.label), modifier = Modifier.padding(start = 10.dp).weight(1f))
+                            if (calendar.id == chosen?.id) BasicText("✓", style = style(16f, 600, colors.red))
+                        }
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
                 Row(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
                     BasicText("Zeitzonen-Unterstützung", style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
@@ -273,8 +299,10 @@ private fun HolidaysGroup(store: Store, card: Color) {
         }
         Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("Bundesland", style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 38.dp).weight(1f))
-            BasicText(Holidays.STATES.firstOrNull { it.first == store.holidays.state }?.second.orEmpty() + "  ⌃⌄", style = style(17f, 400, colors.secondary))
+            BasicText("Bundesland", style = style(17f, 400, colors.label), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 38.dp))
+            BasicText(Holidays.STATES.firstOrNull { it.first == store.holidays.state }?.second.orEmpty(), style = style(17f, 400, colors.secondary).copy(textAlign = TextAlign.End),
+                maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
+            UpDownChevron(colors.secondary)
         }
         if (open) Holidays.STATES.forEach { (key, name) ->
             Row(Modifier.fillMaxWidth().clickable { store.setHolidays(store.holidays.copy(state = key)); open = false }

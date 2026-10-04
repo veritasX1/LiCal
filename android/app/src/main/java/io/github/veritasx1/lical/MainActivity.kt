@@ -32,8 +32,20 @@ class MainActivity : ComponentActivity() {
         // Alerts (card 91adf47e): set the alarm now and after every change of LiCal's events.
         store.onSaved = { Thread { Reminders.ring(applicationContext) }.start() }
         Thread { Reminders.ring(applicationContext) }.start()
-        // Opened from a notification: show that day.
-        val day = intent.getStringExtra(DAY)?.let { runCatching { java.time.LocalDate.parse(it) }.getOrNull() }
-        setContent { if (day != null) LiCalApp(store, start = Screen.Day, startDay = day) else LiCalApp(store) }
+        this.store = store
+        // Opened from a notification or by another app (LiCal as the phone's calendar app).
+        incoming.value = IncomingIntents.read(this, store, intent) ?: Incoming()
+        setContent {
+            val wanted = incoming.value
+            androidx.compose.runtime.key(wanted) { LiCalApp(store, start = wanted.screen, startDay = wanted.day, request = wanted.request) }
+        }
+    }
+
+    private lateinit var store: Store
+    private val incoming = androidx.compose.runtime.mutableStateOf(Incoming())
+
+    override fun onNewIntent(intent: android.content.Intent) {
+        super.onNewIntent(intent)
+        IncomingIntents.read(this, store, intent)?.let { incoming.value = it }
     }
 }
