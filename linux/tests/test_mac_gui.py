@@ -316,6 +316,54 @@ class Test(app_module.Application):
         store.set_holidays(visible=True, state="")
         settle(0.2)
 
+        # Time zones (card 7a9187d6): Ctrl+, turns the support on; the event keeps its own times, the
+        # views show Berlin time, dragging changes it in its own zone.
+        from lical import settings as lical_settings
+        os.environ["TZ"] = "Europe/Berlin"
+        key(Gdk.KEY_comma, CTRL)
+        settle(0.3)
+        window.preferences.controls["zones"].set_active(True)
+        assert lical_settings.get("timeZones")
+        window.preferences.close()
+        store.put({"id": "ny1", "calendar": "arbeit", "title": "Call New York", "allDay": False, "start": "2026-10-26T09:00",
+                   "end": "2026-10-26T10:00"})
+        window.go_to(date(2026, 10, 26))
+        key(Gdk.KEY_1, CTRL)
+        settle(0.5)
+        window.open_inspector(window.day_view, next(i for i in store.occurrences(date(2026, 10, 26), date(2026, 10, 27)) if i["id"] == "ny1"))
+        settle(0.4)
+        inspector = window.inspector
+        assert inspector.zone.get_parent().get_visible()
+        inspector.zone.set_selected(inspector.zone_names.index("America/New_York"))
+        settle(0.3)
+        assert inspector.get_visible()
+        saved = next(e for e in store.events if e["id"] == "ny1")
+        assert (saved["tz"], saved["start"]) == ("America/New_York", "2026-10-26T09:00"), saved  # the clock time stays
+        shown = next(i for i in store.occurrences(date(2026, 10, 26), date(2026, 10, 27)) if i["id"] == "ny1")
+        assert shown["start"] == "2026-10-26T14:00" and shown["zoneStart"] == "2026-10-26T09:00", shown
+        if SHOTS:
+            shot(inspector, "inspektor-zeitzone.png")
+        inspector.popdown()
+        settle(0.2)
+        # Dragged one hour later in the view (15:00 Berlin) = 10:00 in New York.
+        window.move_event(shown, start=datetime(2026, 10, 26, 15, 0), end=datetime(2026, 10, 26, 16, 0))
+        saved = next(e for e in store.events if e["id"] == "ny1")
+        assert (saved["start"], saved["end"], saved["tz"]) == ("2026-10-26T10:00", "2026-10-26T11:00", "America/New_York"), saved
+        # Opened again: its own times, never the local ones written back.
+        settle(0.4)  # the view draws the moved event first
+        shown = next(i for i in store.occurrences(date(2026, 10, 26), date(2026, 10, 27)) if i["id"] == "ny1")
+        window.open_inspector(window.day_view, shown)
+        settle(0.3)
+        assert window.inspector.start_time.get_text() == "10:00"
+        window.inspector.flush()
+        assert next(e for e in store.events if e["id"] == "ny1")["start"] == "2026-10-26T10:00"
+        window.inspector.popdown()
+        window.day_details.show(date(2026, 10, 26), shown)
+        texts = [w.get_label() for w in walk(window.day_details) if isinstance(w, Gtk.Label)]
+        assert any("10:00 bis 11:00 Uhr in New York (Amerika)" in t for t in texts), texts
+        lical_settings.put("timeZones", False)
+        settle(0.2)
+
         # Printing (card 7a9187d6): Ctrl+P, month landscape one page each, list with notes on request – as PDF.
         import subprocess
         key(Gdk.KEY_3, CTRL)

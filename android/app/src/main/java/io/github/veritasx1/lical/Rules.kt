@@ -23,10 +23,14 @@ data class Event(
     val deputy: String? = null,
     /** Alerts (card 91adf47e): minutes before the start, at most two (see Alerts). */
     val alerts: List<Int> = emptyList(),
+    /** Time zone (card 7a9187d6): an IANA name – the times are wall-clock times there. Null: local, floating. */
+    val tz: String? = null,
 )
 
 /** One occurrence of an event (a repeating event has many): its own start and end, and a key. */
-data class Occurrence(val event: Event, val start: String, val end: String, val key: String) {
+data class Occurrence(val event: Event, val start: String, val end: String, val key: String,
+                      /** For an event in another zone: its own times there (start/end are local). */
+                      val zoneStart: String? = null, val zoneEnd: String? = null) {
     val allDay get() = event.allDay
     val title get() = event.title
 }
@@ -131,8 +135,33 @@ object Rules {
         return result
     }
 
-    /** All occurrences overlapping [start, end), sorted like on Ubuntu. */
-    fun occurrences(events: List<Event>, start: LocalDate, end: LocalDate): List<Occurrence> {
+    // ---- time zones (card 7a9187d6) ----
+
+    /** A wall-clock time in zone `source` as wall-clock time in `target`. */
+    fun convert(moment: LocalDateTime, source: String?, target: String?): LocalDateTime {
+        if (source == null || target == null || source == target) return moment
+        return runCatching { moment.atZone(java.time.ZoneId.of(source)).withZoneSameInstant(java.time.ZoneId.of(target)).toLocalDateTime() }.getOrDefault(moment)
+    }
+
+    /** The zone an event's times are in, if it differs from `zone` (null: floating, local). */
+    fun eventZone(event: Event, zone: String): String? = event.tz?.takeIf { !event.allDay && it != zone }
+
+    fun localZone(): String = java.time.ZoneId.systemDefault().id
+
+    /** A local moment (a drag, a picked time) in the event's own zone. */
+    fun toEventZone(event: Event, moment: LocalDateTime, zone: String = localZone()): LocalDateTime =
+        eventZone(event, zone)?.let { convert(moment, zone, it) } ?: moment
+
+    /** An occurrence with its times back in the event's own zone – what the editor changes. */
+    fun forEditing(item: Occurrence): Occurrence {
+        val zoneStart = item.zoneStart ?: return item
+        val length = ChronoUnit.MINUTES.between(parse(zoneStart).at, parse(item.zoneEnd!!).at)
+        return Occurrence(item.event, zoneStart, stamp(Moment(parse(zoneStart).at.plusMinutes(length), true)), item.key)
+    }
+
+    /** All occurrences overlapping [start, end), sorted like on Ubuntu. An event in another zone is
+     *  repeated there and shown in `zone`; its own times stay in zoneStart/zoneEnd. */
+    fun occurrences(events: List<Event>, start: LocalDate, end: LocalDate, zone: String = localZone()): List<Occurrence> {
         val windowStart = start.atStartOfDay()
         val windowEnd = end.atStartOfDay()
         val found = mutableListOf<Occurrence>()
@@ -140,12 +169,17 @@ object Rules {
             val first = parse(event.start)
             var length = ChronoUnit.MINUTES.between(first.at, parse(event.end).at)
             if (length < 0) length = 0
-            for (begin in occurrenceStarts(event, windowEnd)) {
+            val own = eventZone(event, zone)
+            for (begin in occurrenceStarts(event, if (own != null) windowEnd.plusDays(2) else windowEnd)) {
                 val finish = begin.at.plusMinutes(length)
-                val visibleEnd = if (finish > begin.at) finish else begin.at.plusMinutes(1)
-                if (visibleEnd <= windowStart) continue
-                val endText = if (begin.hasTime) stamp(Moment(finish, true)) else stamp(finish.toLocalDate())
-                found.add(Occurrence(event, stamp(begin), endText, "${event.id}@${stamp(begin)}"))
+                val shownBegin = if (own != null) convert(begin.at, own, zone) else begin.at
+                val shownFinish = if (own != null) convert(finish, own, zone) else finish
+                val visibleEnd = if (shownFinish > shownBegin) shownFinish else shownBegin.plusMinutes(1)
+                if (visibleEnd <= windowStart || shownBegin >= windowEnd) continue
+                val startText = stamp(Moment(shownBegin, begin.hasTime))
+                val endText = if (begin.hasTime) stamp(Moment(shownFinish, true)) else stamp(shownFinish.toLocalDate())
+                found.add(Occurrence(event, startText, endText, "${event.id}@${stamp(begin)}",
+                    if (own != null) stamp(begin) else null, if (own != null) stamp(Moment(finish, true)) else null))
             }
         }
         return found.sortedWith(ORDER)

@@ -65,7 +65,9 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
         fun edit(item: Occurrence) {
             // A phone calendar's occurrence carries no alerts: take them from the stored event.
             val alerts = if (item.event.id.startsWith(DEVICE)) store.event(item.event.id)?.alerts ?: emptyList() else item.event.alerts
-            editing = EditRequest(item.event.copy(start = item.start, end = item.end, alerts = alerts), item.start, false)
+            // Another zone: edited in the event's own times (card 7a9187d6).
+            val own = Rules.forEditing(item)
+            editing = EditRequest(item.event.copy(start = own.start, end = own.end, alerts = alerts), own.start, false)
         }
         val monthList = rememberLazyListState()
         Box(Modifier.fillMaxSize()) {
@@ -230,6 +232,14 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                     }
                 }
                 HolidaysGroup(store, card)
+                // Settings (iOS: Settings › Kalender): time zone support.
+                var zones by remember { mutableStateOf(Settings.timeZones) }
+                BasicText("EINSTELLUNGEN", style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, top = 14.dp, bottom = 6.dp))
+                Row(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card).padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    BasicText("Zeitzonen-Unterstützung", style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
+                    IosSwitch(zones) { zones = it; Settings.timeZones = it }
+                }
                 if (!store.devicePermitted()) {
                     Column(Modifier.padding(16.dp).clip(RoundedCornerShape(12.dp)).background(card).clickable {
                         permission.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR))

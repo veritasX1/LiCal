@@ -11,7 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
 
-from . import alerts, editing, rules, theme
+from . import alerts, editing, rules, settings, theme
 
 
 def format_date(day):
@@ -74,6 +74,7 @@ class Inspector(Gtk.Popover):
         self.window = window
         self.store = store
         self.series = next(event for event in store.events if event["id"] == occurrence["id"])
+        occurrence = rules.for_editing(occurrence)  # another zone: edited in its own times (card 7a9187d6)
         self.occurrence_start = occurrence["start"]
         # What the inspector shows and edits: this occurrence (its own dates), the series' other fields.
         self.event = {key: value for key, value in occurrence.items() if key != "key"}
@@ -101,6 +102,12 @@ class Inspector(Gtk.Popover):
         self.calendar = Gtk.DropDown.new_from_strings([calendar["name"] for calendar in store.calendars])
         self.calendar.set_factory(self.calendar_factory())
         self.calendar.connect("notify::selected", lambda dropdown, _p: self.set_calendar(dropdown.get_selected()))
+        # Time zone (card 7a9187d6): only with "Zeitzonen-Unterstützung" on, or when the event has one.
+        self.zone_names = [None] + settings.zones()
+        self.zone = Gtk.DropDown.new_from_strings(["Ortszeit (schwebend)"] + [settings.zone_label(name) for name in self.zone_names[1:]])
+        self.zone.set_enable_search(True)
+        self.zone.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
+        self.zone.connect("notify::selected", lambda dropdown, _p: self.set_zone(dropdown.get_selected()))
         # Alerts like the Mac's (card 91adf47e): "Hinweis", a second one below once the first is set.
         self.alert_options = []
         self.alert_boxes = [Gtk.DropDown(model=Gtk.StringList()) for _slot in range(alerts.MOST)]
@@ -118,7 +125,7 @@ class Inspector(Gtk.Popover):
             button.connect("clicked", lambda _b, weeks=weeks: self.replace(editing.absence_weeks(self.event, weeks)))
             self.weeks.append(button)
         rows = [("ganztägig", [self.all_day]), ("Beginn", [self.start_date, self.start_time]),
-                ("Ende", [self.end_date, self.end_time]), ("Wiederholen", [self.repeat]), ("Kalender", [self.calendar]),
+                ("Ende", [self.end_date, self.end_time]), ("Zeitzone", [self.zone]), ("Wiederholen", [self.repeat]), ("Kalender", [self.calendar]),
                 ("Hinweis", [self.alert_boxes[0]]), ("", [self.alert_boxes[1]]), ("Abwesenheit", [self.absence]), ("Vertretung", [self.deputy]), ("Dauer", [self.weeks])]
         self.absence_rows = []
         for row, (label, widgets) in enumerate(rows):
@@ -132,6 +139,8 @@ class Inspector(Gtk.Popover):
                 self.absence_rows += [name, line]
             if widgets[0] is self.alert_boxes[1]:
                 self.second_alert_row = [name, line]
+            if widgets[0] is self.zone:
+                self.zone_row = [name, line]
         box.append(grid)
         box.append(Gtk.Separator(margin_top=8, margin_bottom=6))
         self.notes = Gtk.TextView(wrap_mode=Gtk.WrapMode.WORD_CHAR, css_classes=["lical-inspector-notes"], top_margin=4, bottom_margin=4)
@@ -158,7 +167,7 @@ class Inspector(Gtk.Popover):
         self.set_child(box)
         self.connect("closed", lambda _p: self.flush())
         # GTK closes a popover when a drop-down in it is shown for the very first time; so the second
-        # alert row is shown while the inspector opens and hidden right after (it then appears on demand).
+        # alert row and the zone row are shown while the inspector opens and hidden right after.
         self.first_shown = False
         self.connect("map", lambda _p: GLib.idle_add(self.after_first_map))
         self.show_values()
@@ -212,6 +221,10 @@ class Inspector(Gtk.Popover):
             self.deputy.set_text(event.get("deputy", ""))
         for widget in self.absence_rows:
             widget.set_visible(bool(event.get("absence")))
+        tz = event.get("tz")
+        for widget in self.zone_row:
+            widget.set_visible((not all_day and (bool(tz) or settings.get("timeZones"))) or not self.first_shown)
+        self.zone.set_selected(self.zone_names.index(tz) if tz in self.zone_names else 0)
         chosen = event.get("alerts") or []
         options = [(None, "Keiner")] + list(alerts.choices(all_day))
         for minutes in chosen:  # a value from elsewhere keeps its own entry
@@ -269,6 +282,10 @@ class Inspector(Gtk.Popover):
             stored.pop("deputy", None)
         if not stored.get("absence"):
             stored.pop("absence", None)
+        if not stored.get("tz"):
+            stored.pop("tz", None)
+        for key in ("zoneStart", "zoneEnd"):
+            stored.pop(key, None)
         if stored != self.series:
             self.series = stored
             self.store.put(stored)
@@ -340,6 +357,13 @@ class Inspector(Gtk.Popover):
         self.title.set_text(event.get("title", ""))
         self.show_values()
         self.flush()
+
+    def set_zone(self, index):
+        """Another zone keeps the clock time (9:00 stays 9:00 – then in New York), like the Mac."""
+        if self.updating or not 0 <= index < len(self.zone_names):
+            return
+        if self.zone_names[index] != self.event.get("tz"):
+            self.change(tz=self.zone_names[index])
 
     def set_alert(self, slot, index):
         if self.updating or not 0 <= index < len(self.alert_options):

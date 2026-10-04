@@ -33,6 +33,17 @@
   "result": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//LiCal//DE\r\nBEGIN:VEVENT\r\nSUMMARY:Jour fixe\r\nDTSTART:20261005T090000\r\nDTEND:20261005T100000\r\nRRULE:FREQ=WEEKLY;BYDAY=MO\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
  },
  {
+  "kind": "to",
+  "event": {
+   "title": "Call New York",
+   "allDay": false,
+   "start": "2026-10-19T09:00",
+   "end": "2026-10-19T10:00",
+   "tz": "America/New_York"
+  },
+  "result": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//LiCal//DE\r\nBEGIN:VEVENT\r\nSUMMARY:Call New York\r\nDTSTART;TZID=America/New_York:20261019T090000\r\nDTEND;TZID=America/New_York:20261019T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ },
+ {
   "kind": "from",
   "text": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261009T180000Z\r\nDTEND:20261009T193000Z\r\nSUMMARY:Konzert im\r\n  Park\r\nEND:VEVENT\r\nEND:VCALENDAR",
   "result": {
@@ -59,12 +70,23 @@
    "title": "Ohne Ende",
    "allDay": false,
    "start": "2026-10-10T11:00",
-   "end": "2026-10-10T12:00"
+   "end": "2026-10-10T12:00",
+   "tz": "Europe/Berlin"
   }
  },
  {
   "kind": "from",
   "text": "kein Kalender",
   "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nDTSTART;TZID=W. Europe Standard Time:20261010T110000\nDTEND;TZID=W. Europe Standard Time:20261010T120000\nSUMMARY:Outlook\nEND:VEVENT",
+  "result": {
+   "title": "Outlook",
+   "allDay": false,
+   "start": "2026-10-10T11:00",
+   "end": "2026-10-10T12:00"
+  }
  }
 ]

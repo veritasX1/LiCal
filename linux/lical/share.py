@@ -52,7 +52,7 @@ class QrView(Gtk.Widget):
 
 def shared_event(series, with_notes):
     """What goes into the code: title, time, place, repetition – the notes only on request."""
-    event = {key: series[key] for key in ("title", "allDay", "start", "end", "location", "rrule") if series.get(key)}
+    event = {key: series[key] for key in ("title", "allDay", "start", "end", "location", "rrule", "tz") if series.get(key)}
     event["allDay"] = bool(series.get("allDay"))
     if with_notes and series.get("notes"):
         event["notes"] = series["notes"]

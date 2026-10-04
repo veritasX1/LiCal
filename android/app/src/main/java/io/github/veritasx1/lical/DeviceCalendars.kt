@@ -190,8 +190,10 @@ object DeviceMapping {
     fun values(event: Event, calendarId: Long, zone: ZoneId): Map<String, Any?> {
         val start = Rules.parse(event.start)
         val end = Rules.parse(event.end)
-        val startMillis = if (event.allDay) start.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() else start.at.atZone(zone).toInstant().toEpochMilli()
-        val endMillis = if (event.allDay) end.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() else end.at.atZone(zone).toInstant().toEpochMilli()
+        // An event with its own zone (card 7a9187d6) is stored in that zone – the phone's calendar app shows it right.
+        val own = event.tz?.takeIf { !event.allDay }?.let { runCatching { ZoneId.of(it) }.getOrNull() } ?: zone
+        val startMillis = if (event.allDay) start.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() else start.at.atZone(own).toInstant().toEpochMilli()
+        val endMillis = if (event.allDay) end.date.atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli() else end.at.atZone(own).toInstant().toEpochMilli()
         val values = linkedMapOf<String, Any?>(
             CalendarContract.Events.CALENDAR_ID to calendarId,
             CalendarContract.Events.TITLE to event.title,
@@ -199,7 +201,7 @@ object DeviceMapping {
             CalendarContract.Events.DESCRIPTION to event.notes,
             CalendarContract.Events.ALL_DAY to if (event.allDay) 1 else 0,
             CalendarContract.Events.DTSTART to startMillis,
-            CalendarContract.Events.EVENT_TIMEZONE to if (event.allDay) "UTC" else zone.id,
+            CalendarContract.Events.EVENT_TIMEZONE to if (event.allDay) "UTC" else own.id,
             CalendarContract.Events.RRULE to event.rrule,
         )
         if (event.rrule != null) {
@@ -207,7 +209,7 @@ object DeviceMapping {
             values[CalendarContract.Events.DTEND] = null
             values[CalendarContract.Events.EXDATE] = event.exdates.takeIf { it.isNotEmpty() }?.joinToString(",") { day ->
                 if (event.allDay) LocalDate.parse(day).format(EXDATE_DAY)
-                else LocalDate.parse(day).atTime(start.at.toLocalTime()).atZone(zone).withZoneSameInstant(ZoneOffset.UTC).format(EXDATE_TIME)
+                else LocalDate.parse(day).atTime(start.at.toLocalTime()).atZone(own).withZoneSameInstant(ZoneOffset.UTC).format(EXDATE_TIME)
             }
         } else {
             values[CalendarContract.Events.DTEND] = endMillis

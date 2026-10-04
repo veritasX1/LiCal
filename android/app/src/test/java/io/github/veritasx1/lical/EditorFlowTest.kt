@@ -156,6 +156,24 @@ class EditorFlowTest {
     }
 
     @Test
+    fun otherTimeZone() {
+        java.util.TimeZone.setDefault(java.util.TimeZone.getTimeZone("Europe/Berlin"))
+        val store = Store(null)
+        val call = Event("ny", "arbeit", "Call New York", false, "2026-10-19T09:00", "2026-10-19T10:00", rrule = "FREQ=WEEKLY", tz = "America/New_York")
+        store.put(call)
+        val day = LocalDate.of(2026, 10, 26)  // Berlin already in winter time, New York not yet: 14:00 here
+        assertEquals("2026-10-26T14:00", store.occurrences(day, day.plusDays(1)).single().start)
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
+        compose.onNodeWithText("Call New York").performClick()
+        compose.onNodeWithContentDescription("Beginn Uhrzeit 09:00").assertExists()  // its own time
+        compose.onNodeWithText("New York (Amerika)", substring = true).performScrollTo().assertExists()
+        shot("blatt-zeitzone")
+        compose.onNodeWithContentDescription("Sichern").performClick()
+        compose.waitForIdle()
+        assertEquals(call, store.events.single())  // saved unchanged – nothing shifted
+    }
+
+    @Test
     fun pictureLight() = picture(false)
 
     @Test

@@ -5,9 +5,12 @@ Events are dicts in the format of docs/DATA.md:
     {"id", "calendar", "title", "allDay": bool,
      "start": "2026-10-04T09:00" | "2026-10-04", "end": … (all-day: the day after the last, like iCalendar),
      "rrule": "FREQ=WEEKLY;INTERVAL=1;BYDAY=MO,WE;COUNT=10" (optional), "exdates": ["2026-10-12", …]}
-Times are wall-clock times without a time zone (time zones come later)."""
+Times are wall-clock times. A timed event may carry "tz" (an IANA zone like "America/New_York", card
+7a9187d6): its times are wall-clock times there; occurrences come out in the local zone."""
 
+import os
 from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 MAX_OCCURRENCES = 5000
@@ -28,6 +31,57 @@ def stamp(value):
 
 def as_datetime(value):
     return value if isinstance(value, datetime) else datetime(value.year, value.month, value.day)
+
+
+# ============================================================
+# TIME ZONES (card 7a9187d6)
+# ============================================================
+
+def local_zone():
+    """This computer's zone as an IANA name (TZ, else /etc/localtime)."""
+    name = os.environ.get("TZ", "").lstrip(":")
+    if name and "/" in name:
+        return name
+    try:
+        target = os.path.realpath("/etc/localtime")
+        return target.split("zoneinfo/", 1)[1] if "zoneinfo/" in target else "UTC"
+    except OSError:
+        return "UTC"
+
+
+def convert(moment, source, target):
+    """A wall-clock datetime in zone `source` as wall-clock time in zone `target`."""
+    if not source or not target or source == target:
+        return moment
+    try:
+        return moment.replace(tzinfo=ZoneInfo(source)).astimezone(ZoneInfo(target)).replace(tzinfo=None)
+    except (ZoneInfoNotFoundError, ValueError):
+        return moment
+
+
+def event_zone(event, zone):
+    """The zone an event's times are in, if it differs from `zone` (None: floating, local)."""
+    tz = event.get("tz")
+    return tz if tz and not event.get("allDay") and tz != zone else None
+
+
+def to_event_zone(event, moment, zone=None):
+    """A local wall-clock moment (a drag, a typed time in the view) in the event's own zone."""
+    own = event_zone(event, zone or local_zone())
+    return convert(moment, zone or local_zone(), own) if own and isinstance(moment, datetime) else moment
+
+
+def for_editing(item):
+    """An occurrence with its times back in the event's own zone – what the inspector and editor change."""
+    if "zoneStart" not in item:
+        return item
+    result = dict(item)
+    length = as_datetime(parse(item["zoneEnd"])) - as_datetime(parse(item["zoneStart"]))
+    result["start"] = item["zoneStart"]
+    result["end"] = stamp(as_datetime(parse(item["zoneStart"])) + length)
+    for key in ("zoneStart", "zoneEnd"):
+        result.pop(key, None)
+    return result
 
 
 # ============================================================
@@ -126,27 +180,34 @@ def occurrence_starts(event, until):
     return result
 
 
-def occurrences(events, start, end):
+def occurrences(events, start, end, zone=None):
     """All occurrences overlapping [start, end) (dates), sorted: earlier first, all-day before timed,
     longer before shorter, then by title. Each one: the event's fields plus "start"/"end" of the
-    occurrence and "key" (event id + occurrence start)."""
+    occurrence and "key" (event id + occurrence start). An event in another zone is repeated there and
+    shown in `zone` (default: this computer's); its own times stay in "zoneStart"/"zoneEnd"."""
     window_start = as_datetime(start)
     window_end = as_datetime(end)
+    zone = zone or local_zone()
     found = []
     for event in events:
         first = parse(event["start"])
         length = as_datetime(parse(event["end"])) - as_datetime(first)
         if length.total_seconds() < 0:
             length = timedelta(0)
-        for begin in occurrence_starts(event, window_end):
+        own = event_zone(event, zone)
+        # In another zone the local window is up to a day off: repeat a little further, filter after converting.
+        for begin in occurrence_starts(event, window_end + (timedelta(days=2) if own else timedelta(0))):
             finish = as_datetime(begin) + length
-            visible_end = finish if finish > as_datetime(begin) else as_datetime(begin) + timedelta(minutes=1)
-            if visible_end <= window_start:
+            shown_begin, shown_finish = (convert(begin, own, zone), convert(finish, own, zone)) if own else (begin, finish)
+            visible_end = shown_finish if shown_finish > as_datetime(shown_begin) else as_datetime(shown_begin) + timedelta(minutes=1)
+            if visible_end <= window_start or as_datetime(shown_begin) >= window_end:
                 continue
             item = dict(event)
-            item["start"] = stamp(begin)
-            item["end"] = stamp(finish if isinstance(begin, datetime) else finish.date())
+            item["start"] = stamp(shown_begin)
+            item["end"] = stamp(shown_finish if isinstance(begin, datetime) else shown_finish.date())
             item["key"] = f"{event['id']}@{stamp(begin)}"
+            if own:
+                item["zoneStart"], item["zoneEnd"] = stamp(begin), stamp(finish)
             found.append(item)
     found.sort(key=sort_key)
     return found

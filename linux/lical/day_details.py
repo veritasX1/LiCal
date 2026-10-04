@@ -61,6 +61,10 @@ class DayDetails(Gtk.Box):
         if not item.get("allDay"):
             end = rules.parse(item["end"])
             self.label(f"{start.strftime('%H:%M')} bis {end.strftime('%H:%M')} Uhr", ["lical-details-line"])
+            if item.get("zoneStart"):  # another zone (card 7a9187d6): its own times too
+                from . import settings
+                own_start, own_end = rules.parse(item["zoneStart"]), rules.parse(item["zoneEnd"])
+                self.label(f"{own_start:%H:%M} bis {own_end:%H:%M} Uhr in {settings.zone_label(item['tz'])}", ["lical-details-dim"])
         else:
             self.label("ganztägig", ["lical-details-line"])
         if item.get("absence"):

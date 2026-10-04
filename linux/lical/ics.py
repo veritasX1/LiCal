@@ -7,6 +7,16 @@ from datetime import datetime, timedelta, timezone
 from .rules import parse
 
 
+def known_zone(name):
+    """An IANA zone this computer knows (Outlook's "W. Europe Standard Time" is not one – then floating)."""
+    from zoneinfo import ZoneInfo
+    try:
+        ZoneInfo(name)
+        return "/" in name
+    except Exception:
+        return False
+
+
 def escape(text):
     return text.replace("\\", "\\\\").replace(";", "\\;").replace(",", "\\,").replace("\r\n", "\n").replace("\n", "\\n")
 
@@ -33,7 +43,7 @@ def moment(value, all_day):
 def to_ics(event):
     """The event as a VCALENDAR with one VEVENT (times as floating local time, all-day as dates)."""
     all_day = bool(event.get("allDay"))
-    kind = ";VALUE=DATE" if all_day else ""
+    kind = ";VALUE=DATE" if all_day else (f";TZID={event['tz']}" if event.get("tz") else "")
     lines = ["BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LiCal//DE", "BEGIN:VEVENT",
              f"SUMMARY:{escape(event.get('title', ''))}",
              f"DTSTART{kind}:{moment(event['start'], all_day)}",
@@ -50,7 +60,7 @@ def to_ics(event):
 
 def from_ics(text):
     """The first VEVENT of iCalendar text as a LiCal event without id/calendar (None if there is none).
-    Times with "Z" (UTC) become local time; floating times and TZID times are taken as written."""
+    Times with "Z" (UTC) become local time; floating times stay; TZID times keep their zone ("tz")."""
     unfolded = text.replace("\r\n ", "").replace("\n ", "").replace("\r\n\t", "").replace("\n\t", "")
     inside = False
     fields = {}
@@ -64,14 +74,14 @@ def from_ics(text):
             continue
         name, value = line.split(":", 1)
         key, *params = name.split(";")
-        fields.setdefault(key.upper(), (value, [p.upper() for p in params]))
+        fields.setdefault(key.upper(), (value, params))
     if "DTSTART" not in fields:
         return None
 
     def when(field):
         value, params = fields[field]
         value = value.strip()
-        if "VALUE=DATE" in params or len(value) == 8:
+        if "VALUE=DATE" in [param.upper() for param in params] or len(value) == 8:
             return f"{value[:4]}-{value[4:6]}-{value[6:8]}", True
         moment = datetime(int(value[:4]), int(value[4:6]), int(value[6:8]), int(value[9:11]), int(value[11:13]))
         if value.endswith("Z"):  # UTC → the local time of this computer
@@ -86,6 +96,9 @@ def from_ics(text):
     else:
         end = (parse(start) + timedelta(hours=1)).strftime("%Y-%m-%dT%H:%M")
     event = {"title": unescape(fields.get("SUMMARY", ("Termin", []))[0]).strip() or "Termin", "allDay": all_day, "start": start, "end": end}
+    zone = next((param.split("=", 1)[1].strip('"') for param in fields["DTSTART"][1] if param.upper().startswith("TZID=")), None)
+    if zone and not all_day and known_zone(zone):
+        event["tz"] = zone
     if "LOCATION" in fields and fields["LOCATION"][0].strip():
         event["location"] = unescape(fields["LOCATION"][0]).strip()
     if "DESCRIPTION" in fields and fields["DESCRIPTION"][0].strip():

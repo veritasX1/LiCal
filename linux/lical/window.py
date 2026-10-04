@@ -532,7 +532,7 @@ class CalendarWindow(Adw.ApplicationWindow):
             entry(mark + calendar["name"], lambda calendar=calendar: self.set_calendar(item, calendar["id"]))
         box.append(Gtk.Separator())
         entry("Als QR-Code teilen …", lambda: self.share_event(item["id"]))
-        entry("Löschen", lambda: self.delete_occurrence(item["id"], item["start"]), "lical-delete")
+        entry("Löschen", lambda: self.delete_occurrence(item["id"], item.get("zoneStart", item["start"])), "lical-delete")
         popover.set_parent(widget)
         popover.set_pointing_to(Gdk.Rectangle(x=int(x), y=int(y), width=1, height=1))
         popover.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() and False))
@@ -568,13 +568,15 @@ class CalendarWindow(Adw.ApplicationWindow):
         series = next((event for event in self.store.events if event["id"] == item["id"]), None)
         if series is None:
             return
-        moved = {k: v for k, v in item.items() if k != "key"}
+        # An event in another zone is changed in its own zone (the view shows local times).
+        own = rules.for_editing(item)
+        moved = {k: v for k, v in own.items() if k != "key"}
         if days:
-            moved = editing.set_start(moved, rules.parse(item["start"]) + timedelta(days=days))
+            moved = editing.set_start(moved, rules.parse(own["start"]) + timedelta(days=days))
         if start is not None:
-            moved = editing.set_start(moved, start)
-            moved = editing.set_end(moved, end)
-        stored = editing.apply_to_series(series, item["start"], moved) if series.get("rrule") else {**moved, "id": series["id"]}
+            moved = editing.set_start(moved, rules.to_event_zone(series, start))
+            moved = editing.set_end(moved, rules.to_event_zone(series, end))
+        stored = editing.apply_to_series(series, own["start"], moved) if series.get("rrule") else {**moved, "id": series["id"]}
         self.store.put(stored)
 
     def move_selected(self, minutes=0, days=0):
@@ -586,12 +588,18 @@ class CalendarWindow(Adw.ApplicationWindow):
         series = next((event for event in self.store.events if event["id"] == item["id"]), None)
         if series is None:
             return
-        start = rules.parse(item["start"])
-        moved = editing.set_start({k: v for k, v in item.items() if k != "key"},
+        own = rules.for_editing(item)
+        start = rules.parse(own["start"])
+        moved = editing.set_start({k: v for k, v in own.items() if k != "key"},
                                   (start + timedelta(minutes=minutes, days=days)) if not item.get("allDay") else start + timedelta(days=days or (minutes // 15) * 7))
-        stored = editing.apply_to_series(series, item["start"], moved) if series.get("rrule") else {**moved, "id": series["id"]}
+        stored = editing.apply_to_series(series, own["start"], moved) if series.get("rrule") else {**moved, "id": series["id"]}
         self.store.put(stored)
-        new_item = dict(moved, key=f"{item['id']}@{moved['start']}")
+        # The selection follows the event (its key holds the start in its own zone; the view shows local times).
+        first = rules.parse(moved["start"])
+        day = first.date() if isinstance(first, datetime) else first
+        key = f"{item['id']}@{moved['start']}"
+        shown = next((other for other in self.store.occurrences(day - timedelta(days=1), day + timedelta(days=2)) if other["key"] == key), None)
+        new_item = shown or dict(moved, key=key)
         view.selected_key, view.selected_item = new_item["key"], new_item
 
     def on_key(self, _controller, keyval, _code, state):
@@ -617,6 +625,10 @@ class CalendarWindow(Adw.ApplicationWindow):
             if keyval in (Gdk.KEY_f, Gdk.KEY_F):
                 self.search_entry.grab_focus()
                 return True
+            if keyval == Gdk.KEY_comma:  # settings, like ⌘, on the Mac
+                from .preferences import show_preferences
+                self.preferences = show_preferences(self)
+                return True
             if keyval in (Gdk.KEY_p, Gdk.KEY_P):  # print (card 7a9187d6)
                 from .printing import show_print
                 self.print_dialog = show_print(self)
@@ -640,7 +652,7 @@ class CalendarWindow(Adw.ApplicationWindow):
             self.select_next(-1 if shift or keyval == Gdk.KEY_ISO_Left_Tab else 1)
             return True
         if item and keyval in (Gdk.KEY_Delete, Gdk.KEY_BackSpace):
-            self.delete_occurrence(item["id"], item["start"])
+            self.delete_occurrence(item["id"], item.get("zoneStart", item["start"]))
             return True
         if item and keyval in (Gdk.KEY_Return, Gdk.KEY_KP_Enter):
             self.open_inspector(view, item)

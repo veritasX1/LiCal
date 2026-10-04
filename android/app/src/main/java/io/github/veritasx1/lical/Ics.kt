@@ -40,7 +40,7 @@ object Ics {
 
     /** The event as a VCALENDAR with one VEVENT (times as floating local time, all-day as dates). */
     fun toIcs(event: Event): String {
-        val kind = if (event.allDay) ";VALUE=DATE" else ""
+        val kind = if (event.allDay) ";VALUE=DATE" else event.tz?.let { ";TZID=$it" } ?: ""
         val lines = mutableListOf("BEGIN:VCALENDAR", "VERSION:2.0", "PRODID:-//LiCal//DE", "BEGIN:VEVENT",
             "SUMMARY:${escape(event.title)}",
             "DTSTART$kind:${moment(event.start, event.allDay)}",
@@ -53,7 +53,7 @@ object Ics {
     }
 
     /** The first VEVENT of iCalendar text as an event without id/calendar (null if there is none).
-     *  Times with "Z" (UTC) become local time; floating times and TZID times are taken as written. */
+     *  Times with "Z" (UTC) become local time; floating times stay; TZID times keep their zone (tz). */
     fun fromIcs(text: String, zone: ZoneId = ZoneId.systemDefault()): Event? {
         val unfolded = text.replace("\r\n ", "").replace("\n ", "").replace("\r\n\t", "").replace("\n\t", "")
         var inside = false
@@ -65,7 +65,7 @@ object Ics {
             val name = line.substringBefore(':')
             val value = line.substringAfter(':')
             val parts = name.split(";")
-            fields.putIfAbsent(parts[0].uppercase(), value to parts.drop(1).map { it.uppercase() })
+            fields.putIfAbsent(parts[0].uppercase(), value to parts.drop(1))
         }
         if ("DTSTART" !in fields) return null
 
@@ -73,7 +73,7 @@ object Ics {
             val (raw, params) = fields.getValue(field)
             val value = raw.trim()
             return try {
-                if ("VALUE=DATE" in params || value.length == 8) {
+                if (params.any { it.uppercase() == "VALUE=DATE" } || value.length == 8) {
                     "${value.substring(0, 4)}-${value.substring(4, 6)}-${value.substring(6, 8)}" to true
                 } else {
                     var moment = LocalDateTime.of(value.substring(0, 4).toInt(), value.substring(4, 6).toInt(), value.substring(6, 8).toInt(),
@@ -91,7 +91,9 @@ object Ics {
             ?: if (allDay) Rules.stamp(Rules.parse(start).date.plusDays(1))
             else Rules.parse(start).at.plusHours(1).format(STAMP)
         fun text(key: String) = fields[key]?.first?.let { unescape(it).trim() }.orEmpty()
+        val tz = fields.getValue("DTSTART").second.firstOrNull { it.uppercase().startsWith("TZID=") }?.substringAfter("=")?.trim('"')
+            ?.takeIf { !allDay && '/' in it && runCatching { ZoneId.of(it) }.isSuccess }
         return Event(id = "", calendar = "", title = text("SUMMARY").ifEmpty { "Termin" }, allDay = allDay, start = start, end = end,
-            location = text("LOCATION"), notes = text("DESCRIPTION"), rrule = fields["RRULE"]?.first?.trim()?.ifEmpty { null })
+            location = text("LOCATION"), notes = text("DESCRIPTION"), rrule = fields["RRULE"]?.first?.trim()?.ifEmpty { null }, tz = tz)
     }
 }

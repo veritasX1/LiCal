@@ -19,12 +19,14 @@ EVENTS = [
     {"title": "Zahnarzt", "allDay": False, "start": "2026-10-07T08:30", "end": "2026-10-07T09:15", "location": "Dr. Weber, Köln"},
     {"title": "Urlaub; Kreta, Süden", "allDay": True, "start": "2026-10-12", "end": "2026-10-17", "notes": "Zeile 1\nZeile 2 \\ Ende"},
     {"title": "Jour fixe", "allDay": False, "start": "2026-10-05T09:00", "end": "2026-10-05T10:00", "rrule": "FREQ=WEEKLY;BYDAY=MO"},
+    {"title": "Call New York", "allDay": False, "start": "2026-10-19T09:00", "end": "2026-10-19T10:00", "tz": "America/New_York"},
 ]
 FOREIGN = [
     "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261009T180000Z\r\nDTEND:20261009T193000Z\r\nSUMMARY:Konzert im\r\n  Park\r\nEND:VEVENT\r\nEND:VCALENDAR",
     "BEGIN:VEVENT\nSUMMARY:Feiertag\nDTSTART;VALUE=DATE:20261003\nEND:VEVENT",
     "BEGIN:VEVENT\nDTSTART;TZID=Europe/Berlin:20261010T110000\nSUMMARY:Ohne Ende\nLOCATION:\nEND:VEVENT",
     "kein Kalender",
+    "BEGIN:VEVENT\nDTSTART;TZID=W. Europe Standard Time:20261010T110000\nDTEND;TZID=W. Europe Standard Time:20261010T120000\nSUMMARY:Outlook\nEND:VEVENT",
 ]
 
 
@@ -40,7 +42,9 @@ def main():
         assert back == event, (back, event)
     assert ics.from_ics(FOREIGN[0]) == {"title": "Konzert im Park", "allDay": False, "start": "2026-10-09T20:00", "end": "2026-10-09T21:30"}
     assert ics.from_ics(FOREIGN[1]) == {"title": "Feiertag", "allDay": True, "start": "2026-10-03", "end": "2026-10-04"}
-    assert ics.from_ics(FOREIGN[2])["end"] == "2026-10-10T12:00"
+    assert ics.from_ics(FOREIGN[2])["end"] == "2026-10-10T12:00" and ics.from_ics(FOREIGN[2])["tz"] == "Europe/Berlin"
+    assert "tz" not in ics.from_ics(FOREIGN[4])  # Outlook's Windows zone names: floating
+    assert "DTSTART;TZID=America/New_York:20261019T090000" in ics.to_ics(EVENTS[3])
     assert ics.from_ics(FOREIGN[3]) is None
     assert "SUMMARY:Urlaub\\; Kreta\\, Süden" in ics.to_ics(EVENTS[1])
     cases = build()

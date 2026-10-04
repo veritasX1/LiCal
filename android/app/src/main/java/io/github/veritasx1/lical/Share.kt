@@ -42,7 +42,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 /** What goes into the code (card b483dadf): title, time, place, repetition – the notes only on
  *  request; never the calendar, the absence, the deputy or the id (privacy first). */
 fun sharedEvent(series: Event, withNotes: Boolean) = Event(id = "", calendar = "", title = series.title, allDay = series.allDay,
-    start = series.start, end = series.end, location = series.location, notes = if (withNotes) series.notes else "", rrule = series.rrule)
+    start = series.start, end = series.end, location = series.location, notes = if (withNotes) series.notes else "", rrule = series.rrule, tz = series.tz)
 
 /** The code's modules, or null when the text is too long for one QR code. */
 fun qrMatrix(text: String): BitMatrix? = try {

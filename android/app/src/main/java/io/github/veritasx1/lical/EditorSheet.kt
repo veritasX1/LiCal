@@ -166,6 +166,13 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                         BasicText("Ganztägig", style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
                         IosSwitch(draft.allDay) { on -> draft = Editing.setAllDay(draft, on); picker = Picker.None }
                     }
+                    // Time zone (card 7a9187d6): with "Zeitzonen-Unterstützung" or when the event has one; the clock time stays.
+                    if (!draft.allDay && (Settings.timeZones || draft.tz != null)) {
+                        Divider(colors)
+                        val zones = listOf<String?>(null) + (Settings.ZONES + listOfNotNull(draft.tz, Rules.localZone())).distinct().sortedBy { Settings.zoneLabel(it) }
+                        MenuRow("Zeitzone", draft.tz?.let { Settings.zoneLabel(it) } ?: "Ortszeit",
+                            zones.map { it?.let(Settings::zoneLabel) ?: "Ortszeit (schwebend)" }, enabled = !readOnly) { index -> draft = draft.copy(tz = zones[index]) }
+                    }
                     Divider(colors)
                     MenuRow("Wiederholen", Editing.repeatLabel(draft.rrule), Editing.REPEATS.map { it.second }) { index ->
                         draft = draft.copy(rrule = Editing.REPEATS[index].first, exdates = emptyList())
@@ -261,7 +268,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
             val found = text?.let { Ics.fromIcs(it) }
             if (found != null) {
                 draft = draft.copy(title = found.title, allDay = found.allDay, start = found.start, end = found.end, location = found.location,
-                    notes = found.notes, rrule = found.rrule, exdates = emptyList())
+                    notes = found.notes, rrule = found.rrule, exdates = emptyList(), tz = found.tz)
                 scanHint = "Termin übernommen – prüfen und mit ✓ sichern."
             } else if (text != null) {
                 scanHint = "In diesem QR-Code steht kein Termin."

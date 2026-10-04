@@ -180,6 +180,7 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
             absence = json.optString("absence").ifEmpty { null },
             deputy = json.optString("deputy").ifEmpty { null },
             alerts = json.optJSONArray("alerts")?.let { array -> (0 until array.length()).map { array.getInt(it) } } ?: emptyList(),
+            tz = json.optString("tz").ifEmpty { null },
         )
 
         fun eventJson(event: Event): JSONObject = JSONObject().put("id", event.id).put("calendar", event.calendar).put("title", event.title)
@@ -191,6 +192,7 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
                 event.absence?.let { put("absence", it) }
                 event.deputy?.let { put("deputy", it) }
                 if (event.alerts.isNotEmpty()) put("alerts", JSONArray(event.alerts))
+                event.tz?.let { put("tz", it) }
             }
 
         /** Examples around today for pictures and tests – the same as store.demo_events on Ubuntu. */
