@@ -48,7 +48,7 @@ class EditorFlowTest {
         // Start time: open the wheel and pick 11 o'clock.
         compose.onNodeWithContentDescription("Beginn Uhrzeit 09:00").performClick()
         compose.onAllNodesWithText("11").onLast().performClick()  // the wheel (the week strip may show an 11 too)
-        compose.onNodeWithText("Kalender").performClick()
+        compose.onAllNodesWithText("Kalender").onLast().performClick()  // the editor's row (the toolbar has one too)
         compose.onAllNodesWithText("Familie")[0].performClick()
         shot("blatt-neu")
         compose.onNodeWithContentDescription("Sichern").performClick()

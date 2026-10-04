@@ -1,7 +1,10 @@
 package io.github.veritasx1.lical
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureRoboImage
@@ -39,9 +42,16 @@ class ScreensShotTest {
         val suffix = if (dark) "-dunkel" else ""
         val tuesday = Rules.weekStart(LocalDate.now()).plusDays(1)
         compose.setContent { LiCalApp(store(), dark = dark, start = Screen.Month, startDay = tuesday) }
-        shot("monat$suffix")
+        shot("monat$suffix")  // compact (Apple's default): marks under the numbers
+        for ((label, name) in listOf("Gestapelt" to "monat-gestapelt", "Details" to "monat-details")) {
+            compose.onNodeWithContentDescription("Monatsansicht wählen").performClick()
+            compose.onNodeWithText(label).performClick()
+            shot("$name$suffix")
+        }
+        compose.onNodeWithContentDescription("Monatsansicht wählen").performClick()
+        compose.onNodeWithText("Kompakt").performClick()
         // Month → day (tap a day), the week strip and the hours.
-        compose.onNodeWithText(tuesday.dayOfMonth.toString(), useUnmergedTree = true).performClick()
+        compose.onAllNodesWithText(tuesday.dayOfMonth.toString(), useUnmergedTree = true).onFirst().performClick()
         shot("tag$suffix")
         // Day → month → year.
         compose.onNodeWithText(MONTHS[tuesday.monthValue - 1], useUnmergedTree = true).performClick()

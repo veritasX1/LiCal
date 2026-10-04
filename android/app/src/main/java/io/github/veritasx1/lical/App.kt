@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -30,7 +31,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
@@ -39,8 +42,8 @@ import java.time.YearMonth
 
 enum class Screen { Month, Day, Year }
 
-/** LiCal on the phone, like iOS 26 Calendar: year → month → day, glass buttons floating over the
- *  content (top: back to the larger view; bottom: "Heute" and the calendars). */
+/** LiCal on the phone, like Apple's Calendar on the iPhone (Olaf's reference): year → month → day,
+ *  a navigation bar with the red back button and ＋, a toolbar with "Heute" and "Kalender". */
 @Composable
 fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen = Screen.Month, startDay: LocalDate = LocalDate.now()) {
     val colors = remember(dark) { Palette(dark) }
@@ -50,6 +53,8 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
         var month by remember { mutableStateOf(YearMonth.from(startDay)) }
         var visibleMonth by remember { mutableStateOf(YearMonth.from(startDay)) }
         var calendarsOpen by remember { mutableStateOf(false) }
+        var mode by remember { mutableStateOf(Settings.monthMode) }
+        var modeMenu by remember { mutableStateOf(false) }
         var editing by remember { mutableStateOf<EditRequest?>(null) }
         fun create(on: LocalDate, hour: Int? = null) {
             val calendar = store.calendars.firstOrNull { it.visible }?.id ?: store.calendars.first().id
@@ -59,48 +64,71 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
             editing = EditRequest(item.event.copy(start = item.start, end = item.end), item.start, false)
         }
         val monthList = rememberLazyListState()
-        Box(Modifier.fillMaxSize().background(colors.background)) {
-            Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars)) {
-                Spacer(Modifier.height(64.dp))  // room for the floating top buttons
-                when (screen) {
-                    Screen.Month -> {
-                        BasicText(MONTHS[visibleMonth.monthValue - 1], style = style(34f, 700, colors.label),
-                            modifier = Modifier.padding(start = 16.dp, bottom = 2.dp))
-                        WeekdayLetters(Modifier.padding(horizontal = 0.dp))
-                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
-                        MonthScreen(store, month, monthList, onVisibleMonth = { visibleMonth = it }) { picked -> day = picked; screen = Screen.Day }
-                    }
-                    Screen.Day -> DayScreen(store, day, onEvent = { edit(it) }, onSlot = { on, hour -> create(on, hour) }) { picked -> day = picked }
-                    Screen.Year -> YearScreen(visibleMonth.year) { picked -> month = picked; visibleMonth = picked; screen = Screen.Month }
-                }
-            }
-            // A soft fade under the top buttons, as the content scrolls beneath them.
-            Box(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(8.dp)
-                .background(Brush.verticalGradient(listOf(colors.background, colors.background.copy(alpha = 0f)))))
-            Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(horizontal = 16.dp, vertical = 8.dp),
+        Box(Modifier.fillMaxSize()) {
+        Column(Modifier.fillMaxSize().background(colors.background)) {
+            // Navigation bar: red "‹ 2026" / "‹ Juni" back to the larger view, red ＋ on the right.
+            Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(44.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 when (screen) {
-                    Screen.Month -> GlassText(visibleMonth.year.toString(), onClick = { screen = Screen.Year }, leading = Glyph.Back)
-                    Screen.Day -> GlassText(MONTHS[day.monthValue - 1], onClick = { month = YearMonth.from(day); screen = Screen.Month }, leading = Glyph.Back)
+                    Screen.Month -> BackButton(if (mode == MonthMode.Details) "${MONTHS[visibleMonth.monthValue - 1].take(3)} ${visibleMonth.year}" else visibleMonth.year.toString()) { screen = Screen.Year }
+                    Screen.Day -> BackButton(MONTHS[day.monthValue - 1]) { month = YearMonth.from(day); screen = Screen.Month }
                     Screen.Year -> Spacer(Modifier.size(1.dp))
                 }
                 Spacer(Modifier.weight(1f))
-                GlassCapsule { GlassIcon(Glyph.Plus, "Neuer Termin") {
+                if (screen == Screen.Month) Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
+                    .background(if (mode == MonthMode.Details) colors.red else Color.Transparent).clickable { modeMenu = true }
+                    .semantics { contentDescription = "Monatsansicht wählen" }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(if (mode == MonthMode.Details) Glyph.List else if (mode == MonthMode.Stacked) Glyph.Stacked else Glyph.Compact,
+                        if (mode == MonthMode.Details) Color.White else colors.red, 24.dp)
+                }
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable {
                     create(if (screen == Screen.Month && YearMonth.from(day) != visibleMonth) visibleMonth.atDay(1) else day)
-                } }
+                }.semantics { contentDescription = "Neuer Termin" }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.Plus, colors.red, 24.dp)
+                }
             }
-            Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsPadding(WindowInsets.navigationBars).padding(horizontal = 16.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                GlassText("Heute", onClick = {
+            Box(Modifier.weight(1f).fillMaxWidth()) {
+                Column(Modifier.fillMaxSize()) {
+                    when (screen) {
+                        Screen.Month -> {
+                            if (mode != MonthMode.Details) BasicText(MONTHS[visibleMonth.monthValue - 1], style = style(30f, 700, colors.label),
+                                modifier = Modifier.padding(start = 16.dp, bottom = 4.dp))
+                            WeekdayLetters()
+                            Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
+                            if (mode == MonthMode.Details) {
+                                // Details: the chosen day stays in the month in view; a tap only chooses it.
+                                MonthDetails(store, if (YearMonth.from(day) == visibleMonth) day else visibleMonth.atDay(1),
+                                    onDay = { picked -> day = picked }, onMonth = { shown -> visibleMonth = shown; month = shown }, onEvent = { edit(it) })
+                            } else MonthScreen(store, month, monthList, mode == MonthMode.Compact, onVisibleMonth = { visibleMonth = it }) { picked -> day = picked; screen = Screen.Day }
+                        }
+                        Screen.Day -> DayScreen(store, day, onEvent = { edit(it) }, onSlot = { on, hour -> create(on, hour) }) { picked -> day = picked }
+                        Screen.Year -> YearScreen(visibleMonth.year) { picked -> month = picked; visibleMonth = picked; screen = Screen.Month }
+                    }
+                }
+            }
+            // Toolbar: "Heute" and "Kalender" in red over a hairline (Apple's "Today · Calendars · Inbox";
+            // the inbox comes with invitations).
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
+            Row(Modifier.fillMaxWidth().background(colors.bar).windowInsetsPadding(WindowInsets.navigationBars).height(50.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                ToolbarText("Heute", Modifier.weight(1f), Alignment.CenterStart) {
                     val today = LocalDate.now()
                     day = today
                     month = YearMonth.from(today)
                     visibleMonth = month
                     if (screen == Screen.Year) screen = Screen.Month
-                })
-                GlassCapsule { GlassIcon(Glyph.Calendars, "Kalender") { calendarsOpen = true } }
+                }
+                ToolbarText("Kalender", Modifier.weight(1f), Alignment.Center) { calendarsOpen = true }
+                Spacer(Modifier.weight(1f))
             }
+        }
+        Box(Modifier.fillMaxSize()) {
             if (calendarsOpen) CalendarsSheet(store) { calendarsOpen = false }
+            if (modeMenu) ModeMenu(mode, onClose = { modeMenu = false }) { chosen ->
+                mode = chosen
+                Settings.monthMode = chosen
+                modeMenu = false
+            }
             editing?.let { request ->
                 EditorSheet(store, request) {
                     if (request.isNew) day = Rules.parse(store.event(request.event.id)?.start ?: request.event.start).date
@@ -109,6 +137,46 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                 }
             }
         }
+        }
+    }
+}
+
+/** The month's look, as a small menu under the button (iOS: Kompakt, Gestapelt, Details). */
+@Composable
+private fun ModeMenu(current: MonthMode, onClose: () -> Unit, onChoose: (MonthMode) -> Unit) {
+    val colors = palette()
+    val card = if (colors.dark) Color(0xFF2C2C2E) else Color(0xFFF9F9F9)
+    Box(Modifier.fillMaxSize().clickable(onClick = onClose)) {
+        Column(Modifier.align(Alignment.TopEnd).windowInsetsPadding(WindowInsets.statusBars).padding(top = 48.dp, end = 12.dp).width(230.dp)
+            .shadow(24.dp, RoundedCornerShape(14.dp)).clip(RoundedCornerShape(14.dp)).background(card)) {
+            MonthMode.entries.forEachIndexed { index, choice ->
+                if (index > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
+                Row(Modifier.fillMaxWidth().clickable { onChoose(choice) }.padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(if (choice == current) "✓" else "", style = style(15f, 700, colors.label), modifier = Modifier.width(24.dp))
+                    BasicText(choice.label, style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
+                    GlyphIcon(when (choice) { MonthMode.Compact -> Glyph.Compact; MonthMode.Stacked -> Glyph.Stacked; MonthMode.Details -> Glyph.List }, colors.label, 20.dp)
+                }
+            }
+        }
+    }
+}
+
+/** A red back button like UIKit's: chevron and the title of the larger view. */
+@Composable
+private fun BackButton(label: String, onClick: () -> Unit) {
+    val colors = palette()
+    Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        GlyphIcon(Glyph.Back, colors.red, 20.dp)
+        BasicText(label, style = style(17f, 400, colors.red))
+    }
+}
+
+@Composable
+private fun ToolbarText(label: String, modifier: Modifier, alignment: Alignment, onClick: () -> Unit) {
+    val colors = palette()
+    Box(modifier.fillMaxSize(), contentAlignment = alignment) {
+        BasicText(label, style = style(17f, 400, colors.red), modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp))
     }
 }
 

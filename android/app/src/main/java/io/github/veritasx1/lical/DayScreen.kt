@@ -44,8 +44,8 @@ import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
-private val HOUR = 60.dp
-private val GUTTER = 56.dp
+private val HOUR = 52.dp
+private val GUTTER = 54.dp
 private const val DAYS_AROUND = 3650
 
 /** Day view like the iPhone's: the week as a strip of letters and numbers (the chosen day in a black
@@ -65,8 +65,8 @@ fun DayScreen(store: Store, day: LocalDate, onEvent: (Occurrence) -> Unit = {}, 
     }
     Column(Modifier.fillMaxSize()) {
         WeekStrip(day, onDay)
-        BasicText("${WEEKDAYS_LONG[day.dayOfWeek.value - 1]}, ${day.dayOfMonth}. ${MONTHS[day.monthValue - 1]} ${day.year}",
-            style = style(15f, 500, colors.label).copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp))
+        BasicText("${WEEKDAYS_LONG[day.dayOfWeek.value - 1]} – ${day.dayOfMonth}. ${MONTHS[day.monthValue - 1]} ${day.year}",
+            style = style(13f, 600, colors.label).copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp))
         HorizontalPager(pager, Modifier.fillMaxSize(), beyondViewportPageCount = 1) { page ->
             val shown = origin.plusDays((page - DAYS_AROUND).toLong())
             DayTimeline(store, shown, onEvent) { hour -> onSlot(shown, hour) }
@@ -96,9 +96,9 @@ private fun WeekStrip(day: LocalDate, onDay: (LocalDate) -> Unit) {
                     date.dayOfWeek.value >= 6 -> colors.secondary
                     else -> colors.label
                 }
-                Box(Modifier.weight(1f).height(44.dp).clickable { onDay(date) }, contentAlignment = Alignment.Center) {
-                    Box(Modifier.size(38.dp).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
-                        BasicText(date.dayOfMonth.toString(), style = style(20f, if (selected || date == today) 600 else 500, text, tabular = true))
+                Box(Modifier.weight(1f).height(40.dp).clickable { onDay(date) }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(32.dp).clip(CircleShape).background(background), contentAlignment = Alignment.Center) {
+                        BasicText(date.dayOfMonth.toString(), style = style(17f, if (selected || date == today) 600 else 400, text, tabular = true))
                     }
                 }
             }
@@ -127,9 +127,13 @@ private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> U
     }
     Column(Modifier.fillMaxSize()) {
         if (allDay.isNotEmpty()) {
-            Column(Modifier.fillMaxWidth().padding(start = GUTTER, end = 12.dp, bottom = 6.dp)) {
-                for (item in allDay) EventPill(item.title, colors.system(store.calendar(item.event.calendar)?.color ?: "blue"),
-                    Modifier.fillMaxWidth().padding(bottom = 3.dp).clickable { onEvent(item) }, height = 24.dp, fontSize = 13f)
+            Row(Modifier.fillMaxWidth().padding(end = 10.dp, top = 4.dp, bottom = 4.dp)) {
+                BasicText("ganztägig", style = style(10.5f, 500, colors.secondary).copy(textAlign = TextAlign.End),
+                    modifier = Modifier.width(GUTTER - 8.dp).padding(top = 4.dp))
+                Column(Modifier.weight(1f).padding(start = 8.dp)) {
+                    for (item in allDay) EventPill(item.title, colors.system(store.calendar(item.event.calendar)?.color ?: "blue"),
+                        Modifier.fillMaxWidth().padding(bottom = 2.dp).clickable { onEvent(item) }, height = 22.dp, fontSize = 12f)
+                }
             }
         }
         Box(Modifier.fillMaxWidth().height(1.dp).background(colors.separator))
@@ -149,8 +153,8 @@ private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> U
                 val now = LocalTime.now()
                 for (h in 1 until 24) {
                     val nearNow = day == LocalDate.now() && kotlin.math.abs(now.hour * 60 + now.minute - h * 60) < 14
-                    if (!nearNow) BasicText("%02d:00".format(h), style = style(11.5f, 500, colors.secondary, tabular = true).copy(textAlign = TextAlign.End),
-                        modifier = Modifier.width(GUTTER - 12.dp).offset(y = 8.dp + HOUR * h - 8.dp))
+                    if (!nearNow) BasicText("%02d:00".format(h), style = style(11f, 500, colors.secondary, tabular = true).copy(textAlign = TextAlign.End),
+                        modifier = Modifier.width(GUTTER - 10.dp).offset(y = 8.dp + HOUR * h - 7.dp))
                 }
                 val area = width - GUTTER - 8.dp
                 for (block in blocks) {
@@ -163,7 +167,7 @@ private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> U
                         .clip(RoundedCornerShape(6.dp)).background(colors.eventFill(color)).clickable { onEvent(item) }) {
                         Box(Modifier.width(4.dp).fillMaxSize().background(color))
                         Column(Modifier.padding(start = 9.dp, top = 3.dp, end = 4.dp)) {
-                            BasicText(item.title, style = style(13f, 600, colors.eventText(color)), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            BasicText(item.title, style = style(12.5f, 600, colors.eventText(color)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (height > 36.dp) BasicText(listOfNotNull(item.event.location.ifEmpty { null }, Rules.parse(item.start).at.toLocalTime().toString()).joinToString(" · "),
                                 style = style(12f, 400, colors.eventText(color).copy(alpha = 0.8f)), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
@@ -171,11 +175,12 @@ private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> U
                 }
                 if (day == LocalDate.now()) {
                     val y = 8.dp + HOUR * ((now.hour * 60 + now.minute) / 60f)
-                    BasicText("%02d:%02d".format(now.hour, now.minute), style = style(11.5f, 700, colors.red, tabular = true).copy(textAlign = TextAlign.End),
-                        modifier = Modifier.width(GUTTER - 12.dp).offset(y = y - 8.dp))
                     Canvas(Modifier.fillMaxWidth().height(4.dp).offset(y = y - 2.dp)) {
-                        drawLine(colors.red, Offset(GUTTER.toPx() - 4.dp.toPx(), size.height / 2), Offset(size.width, size.height / 2), 1.5.dp.toPx())
-                        drawCircle(colors.red, 4.dp.toPx(), Offset(GUTTER.toPx() - 4.dp.toPx(), size.height / 2))
+                        drawLine(colors.red, Offset(GUTTER.toPx() - 6.dp.toPx(), size.height / 2), Offset(size.width, size.height / 2), 1.dp.toPx())
+                    }
+                    // The time on a small red label, like the iPhone.
+                    Box(Modifier.offset(x = 4.dp, y = y - 9.dp).clip(RoundedCornerShape(5.dp)).background(colors.red).padding(horizontal = 4.dp, vertical = 1.dp)) {
+                        BasicText("%02d:%02d".format(now.hour, now.minute), style = style(11f, 700, Color.White, tabular = true))
                     }
                 }
                 Spacer(Modifier.height(1.dp))

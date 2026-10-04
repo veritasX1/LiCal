@@ -10,6 +10,7 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        Settings.init(this)
         val store = Store(File(filesDir, "kalender.json"))
         setContent { LiCalApp(store) }
     }

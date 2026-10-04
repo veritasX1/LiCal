@@ -32,6 +32,8 @@ class Palette(val dark: Boolean) {
     val separator = if (dark) Color(0xFF38383A) else Color(0xFFE0E0E5)
     val glass = if (dark) Color(0xFF2C2C2E).copy(alpha = 0.86f) else Color(0xFFF7F7F9).copy(alpha = 0.92f)
     val glassBorder = if (dark) Color(0x33FFFFFF) else Color(0x1A000000)
+    /** Navigation and tool bars (iOS: a light translucent gray over the content). */
+    val bar = if (dark) Color(0xFF121212) else Color(0xFFF9F9F9)
     val red = system("red")
 
     fun system(name: String) = (if (dark) SYSTEM_DARK else SYSTEM_LIGHT)[name] ?: (if (dark) SYSTEM_DARK else SYSTEM_LIGHT).getValue("blue")

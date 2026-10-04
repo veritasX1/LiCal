@@ -70,7 +70,7 @@ fun GlassText(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, 
     }
 }
 
-enum class Glyph { Back, Search, Plus, List, Calendars, Inbox }
+enum class Glyph { Back, Search, Plus, List, Calendars, Inbox, Compact, Stacked }
 
 /** LiCal's own symbols, drawn like SF Symbols (regular weight, round ends). */
 @Composable
@@ -99,6 +99,13 @@ private fun DrawScope.drawGlyph(glyph: Glyph, color: Color) {
             drawRoundRect(color, Offset(3.5f * s, 4f * s), Size(17f * s, 8f * s), androidx.compose.ui.geometry.CornerRadius(2f * s), style = stroke)
             drawPath(path(4f to 16f, 20f to 16f), color, style = stroke)
             drawPath(path(4f to 20f, 20f to 20f), color, style = stroke)
+        }
+        Glyph.Compact -> {  // a capsule with stripes: show the month compact
+            drawRoundRect(color, Offset(2.5f * s, 8f * s), Size(19f * s, 8f * s), androidx.compose.ui.geometry.CornerRadius(4f * s), style = stroke)
+            for (x in listOf(8.5f, 12f, 15.5f)) drawPath(path(x to 8.5f, x to 15.5f), color, style = Stroke(1.6f * s))
+        }
+        Glyph.Stacked -> {  // stacked rows: show the events as pills
+            for (y in listOf(5f, 10.5f, 16f)) drawRoundRect(color, Offset(3f * s, y * s), Size(18f * s, 3.4f * s), androidx.compose.ui.geometry.CornerRadius(1.7f * s))
         }
         Glyph.Calendars -> {
             drawRoundRect(color, Offset(3.5f * s, 5f * s), Size(17f * s, 15f * s), androidx.compose.ui.geometry.CornerRadius(3f * s), style = stroke)
