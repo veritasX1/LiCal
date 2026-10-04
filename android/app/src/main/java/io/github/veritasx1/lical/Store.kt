@@ -14,7 +14,7 @@ data class CalendarInfo(val id: String, val name: String, val color: String, val
 
 /** Calendars and events on this phone: one JSON file in the app's private folder, the same format as
  *  on Ubuntu (docs/DATA.md). Never in a cloud backup (res/xml/no_backup.xml). */
-class Store(private val file: File?) {
+class Store(private val file: File?, private val device: DeviceCalendars? = null) {
     var calendars = DEFAULT_CALENDARS.toMutableList()
         private set
     var events = mutableListOf<Event>()
@@ -31,11 +31,39 @@ class Store(private val file: File?) {
         }
     }
 
-    fun calendar(id: String) = calendars.firstOrNull { it.id == id }
+    /** The phone's calendars (Google via DAVx⁵ …), read when allowed; color as "#RRGGBB". */
+    var deviceCalendars: List<DeviceCalendar> = emptyList()
+        private set
+
+    fun refreshDevice() {
+        deviceCalendars = device?.calendars() ?: emptyList()
+        revision++
+    }
+
+    /** Something changed in the phone's calendars (DAVx⁵ synchronised): draw again. */
+    fun touch() { revision++ }
+
+    fun devicePermitted() = device?.permitted() == true
+
+    private fun deviceInfo(calendar: DeviceCalendar) = CalendarInfo(DEVICE + calendar.id, calendar.name,
+        "#%06X".format(calendar.color and 0xFFFFFF), DEVICE + calendar.id !in Settings.hiddenDevice)
+
+    /** LiCal's own calendars, then the phone's – for the list and for colors. */
+    fun allCalendars(): List<CalendarInfo> = calendars + deviceCalendars.map(::deviceInfo)
+
+    /** Calendars an event can be put into (the phone's read-only ones – holidays – not). */
+    fun writableCalendars(): List<CalendarInfo> = calendars + deviceCalendars.filter { it.writable && device?.writable() == true }.map(::deviceInfo)
+
+    fun calendar(id: String) = calendars.firstOrNull { it.id == id } ?: deviceCalendars.firstOrNull { DEVICE + it.id == id }?.let(::deviceInfo)
+
+    fun isReadOnly(calendarId: String) = calendarId.startsWith(DEVICE) && writableCalendars().none { it.id == calendarId }
 
     fun occurrences(start: LocalDate, end: LocalDate): List<Occurrence> {
         val shown = calendars.filter { it.visible }.map { it.id }.toSet()
-        return Rules.occurrences(events.filter { it.calendar in shown }, start, end)
+        val own = Rules.occurrences(events.filter { it.calendar in shown }, start, end)
+        val phone = deviceCalendars.filter { DEVICE + it.id !in Settings.hiddenDevice }.map { it.id }.toSet()
+        if (phone.isEmpty() || device == null) return own
+        return (own + device.occurrences(start, end, phone)).sortedWith(Rules.ORDER)
     }
 
     fun replaceAll(newEvents: List<Event>) {
@@ -44,19 +72,42 @@ class Store(private val file: File?) {
     }
 
     /** Add or replace an event (same id). */
+    /** Add or replace an event – in LiCal's file or, for a phone calendar, in Android's calendar store
+     *  (moving between the two deletes it on the old side). */
     fun put(event: Event) {
-        events = (events.filter { it.id != event.id } + event).toMutableList()
+        val wasPhone = event.id.startsWith(DEVICE)
+        val toPhone = event.calendar.startsWith(DEVICE)
+        if (toPhone && device != null) {
+            if (!wasPhone) events = events.filter { it.id != event.id }.toMutableList()
+            device.save(if (wasPhone) event else event.copy(id = "new"))
+            if (!wasPhone) save() else revision++
+            return
+        }
+        if (wasPhone) device?.delete(event.id)
+        val own = if (wasPhone) event.copy(id = java.util.UUID.randomUUID().toString().replace("-", "")) else event
+        events = (events.filter { it.id != own.id } + own).toMutableList()
         save()
     }
 
     fun delete(id: String) {
+        if (id.startsWith(DEVICE)) {
+            device?.delete(id)
+            revision++
+            return
+        }
         events = events.filter { it.id != id }.toMutableList()
         save()
     }
 
-    fun event(id: String) = events.firstOrNull { it.id == id }
+    fun event(id: String): Event? =
+        if (id.startsWith(DEVICE)) id.removePrefix(DEVICE).toLongOrNull()?.let { device?.event(it) } else events.firstOrNull { it.id == id }
 
     fun setVisible(id: String, visible: Boolean) {
+        if (id.startsWith(DEVICE)) {
+            Settings.hiddenDevice = if (visible) Settings.hiddenDevice - id else Settings.hiddenDevice + id
+            revision++
+            return
+        }
         calendars = calendars.map { if (it.id == id) it.copy(visible = visible) else it }.toMutableList()
         save()
     }

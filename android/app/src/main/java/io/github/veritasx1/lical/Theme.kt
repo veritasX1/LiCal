@@ -36,7 +36,11 @@ class Palette(val dark: Boolean) {
     val bar = if (dark) Color(0xFF121212) else Color(0xFFF9F9F9)
     val red = system("red")
 
-    fun system(name: String) = (if (dark) SYSTEM_DARK else SYSTEM_LIGHT)[name] ?: (if (dark) SYSTEM_DARK else SYSTEM_LIGHT).getValue("blue")
+    /** A system color by name – or a calendar's own color "#RRGGBB" (phone calendars). */
+    fun system(name: String): Color {
+        if (name.startsWith("#") && name.length == 7) return Color(0xFF000000 or name.substring(1).toLong(16))
+        return (if (dark) SYSTEM_DARK else SYSTEM_LIGHT)[name] ?: (if (dark) SYSTEM_DARK else SYSTEM_LIGHT).getValue("blue")
+    }
 
     /** Tinted background of an event pill/block. */
     fun eventFill(color: Color) = color.copy(alpha = if (dark) 0.32f else 0.2f)

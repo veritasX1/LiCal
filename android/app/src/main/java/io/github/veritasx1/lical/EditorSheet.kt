@@ -42,6 +42,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.semantics.contentDescription
@@ -69,6 +70,8 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
     var confirmDiscard by remember(request) { mutableStateOf(false) }
     var confirmDelete by remember(request) { mutableStateOf(false) }
     val changed = draft != request.event || request.isNew
+    // A read-only calendar (holidays): the event is shown, not changed.
+    val readOnly = !request.isNew && store.isReadOnly(request.event.calendar)
     val groupBackground = if (colors.dark) Color(0xFF1C1C1E) else Color.White
     val sheetBackground = if (colors.dark) Color(0xFF000000) else Color(0xFFF2F2F7)
 
@@ -89,11 +92,12 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
                 CircleButton("Abbrechen", if (colors.dark) Color(0xFF2C2C2E) else Color.White, colors.label) {
                     if (changed && !request.isNew) confirmDiscard = true else onClose()
                 }
-                BasicText(if (request.isNew) "Neuer Termin" else "Termin bearbeiten", style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center),
+                BasicText(if (request.isNew) "Neuer Termin" else if (readOnly) "Termin" else "Termin bearbeiten", style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center),
                     modifier = Modifier.weight(1f))
-                CircleButton("Sichern", colors.red, Color.White, check = true) { save() }
+                if (readOnly) Spacer(Modifier.size(48.dp)) else CircleButton("Sichern", colors.red, Color.White, check = true) { save() }
             }
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.ime).padding(horizontal = 16.dp)) {
+            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.ime).padding(horizontal = 16.dp)
+                .then(if (readOnly) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } } } } else Modifier)) {
                 Group(groupBackground) {
                     BasicTextField(draft.title, { draft = draft.copy(title = it) }, textStyle = style(22f, 700, colors.label),
                         cursorBrush = SolidColor(colors.red), modifier = Modifier.fillMaxWidth().padding(14.dp)
@@ -146,8 +150,9 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
                 Spacer(Modifier.height(18.dp))
                 Group(groupBackground) {
                     val calendar = store.calendar(draft.calendar)
-                    MenuRow("Kalender", calendar?.name ?: "", store.calendars.map { it.name }, dot = colors.system(calendar?.color ?: "blue"),
-                        dots = store.calendars.map { colors.system(it.color) }) { index -> draft = draft.copy(calendar = store.calendars[index].id) }
+                    val choices = store.writableCalendars()
+                    MenuRow("Kalender", calendar?.name ?: "", choices.map { it.name }, dot = colors.system(calendar?.color ?: "blue"),
+                        dots = choices.map { colors.system(it.color) }, enabled = !readOnly) { index -> draft = draft.copy(calendar = choices[index].id) }
                 }
                 Spacer(Modifier.height(18.dp))
                 Group(groupBackground) {
@@ -155,7 +160,9 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: () -> Unit) {
                         cursorBrush = SolidColor(colors.red), modifier = Modifier.fillMaxWidth().height(110.dp).padding(14.dp),
                         decorationBox = { inner -> if (draft.notes.isEmpty()) BasicText("Notizen", style = style(17f, 400, colors.tertiary)); inner() })
                 }
-                if (!request.isNew) {
+                if (readOnly) BasicText("Dieser Kalender kann nur gelesen werden.", style = style(13f, 400, colors.secondary),
+                    modifier = Modifier.padding(start = 16.dp, top = 10.dp))
+                if (!request.isNew && !readOnly) {
                     Spacer(Modifier.height(18.dp))
                     Group(groupBackground) {
                         BasicText("Termin löschen", style = style(17f, 500, colors.red).copy(textAlign = TextAlign.Center),
@@ -240,11 +247,11 @@ fun IosSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
 
 /** A row that opens a short list to choose from (iOS: a pop-up menu with ⌃⌄). */
 @Composable
-private fun MenuRow(label: String, value: String, choices: List<String>, dot: Color? = null, dots: List<Color>? = null, onChoose: (Int) -> Unit) {
+private fun MenuRow(label: String, value: String, choices: List<String>, dot: Color? = null, dots: List<Color>? = null, enabled: Boolean = true, onChoose: (Int) -> Unit) {
     val colors = palette()
     var open by remember { mutableStateOf(false) }
     Column {
-        Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { open = !open }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             BasicText(label, style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
             if (dot != null) Box(Modifier.padding(end = 8.dp).size(12.dp).clip(CircleShape).background(dot))
             BasicText("$value  ⌃⌄", style = style(17f, 400, colors.secondary))

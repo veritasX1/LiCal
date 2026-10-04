@@ -11,6 +11,15 @@ object Settings {
         preferences = context.getSharedPreferences("ansicht", Context.MODE_PRIVATE)
     }
 
+    /** Phone calendars the user hid in LiCal (only in LiCal – the phone's own setting stays). */
+    var hiddenDevice: Set<String>
+        get() = preferences?.getStringSet("handy-aus", emptySet())?.toSet() ?: memoryHidden
+        set(value) {
+            memoryHidden = value
+            preferences?.edit()?.putStringSet("handy-aus", value)?.apply()
+        }
+    private var memoryHidden: Set<String> = emptySet()
+
     /** How the month shows events – Apple's default: compact (marks under the day numbers). */
     var monthMode: MonthMode
         get() = runCatching { MonthMode.valueOf(preferences?.getString("monat", null) ?: "Compact") }.getOrDefault(MonthMode.Compact)

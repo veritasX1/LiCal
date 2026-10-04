@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -57,7 +59,7 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
         var modeMenu by remember { mutableStateOf(false) }
         var editing by remember { mutableStateOf<EditRequest?>(null) }
         fun create(on: LocalDate, hour: Int? = null) {
-            val calendar = store.calendars.firstOrNull { it.visible }?.id ?: store.calendars.first().id
+            val calendar = store.writableCalendars().firstOrNull { it.visible }?.id ?: store.calendars.first().id
             editing = EditRequest(Editing.newEvent(on, java.time.LocalDateTime.now(), calendar, java.util.UUID.randomUUID().toString().replace("-", ""), hour), null, true)
         }
         fun edit(item: Occurrence) {
@@ -180,30 +182,55 @@ private fun ToolbarText(label: String, modifier: Modifier, alignment: Alignment,
     }
 }
 
-/** The calendars with their colors – a tap shows or hides one (like "Kalender" on the iPhone). */
+/** The calendars like "Kalender" on the iPhone: grouped by account – LiCal's own, then the phone's
+ *  (Google via DAVx⁵, holidays …); a tap shows or hides one. The phone's calendars need Android's
+ *  permission, asked only when Olaf taps "Kalender des Handys zeigen". */
 @Composable
 private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
     val colors = palette()
     val revision = store.revision
-    Dialog(onDismissRequest = onClose) {
-        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(if (colors.dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)).padding(vertical = 14.dp)) {
+    val permission = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { store.refreshDevice() }
+    val card = if (colors.dark) Color(0xFF2C2C2E) else Color.White
+    Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
+            .background(if (colors.dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)).padding(vertical = 14.dp)
+            .verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 BasicText("Kalender", style = style(20f, 700, colors.label), modifier = Modifier.weight(1f))
                 BasicText("Fertig", style = style(17f, 600, colors.red), modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(10.dp))
             }
-            Column(Modifier.padding(16.dp).clip(RoundedCornerShape(14.dp)).background(if (colors.dark) Color(0xFF2C2C2E) else Color.White)) {
-                key(revision) {
-                    store.calendars.forEachIndexed { index, calendar ->
-                        Row(Modifier.fillMaxWidth().clickable { store.setVisible(calendar.id, !calendar.visible) }.padding(horizontal = 16.dp, vertical = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically) {
-                            val color = colors.system(calendar.color)
-                            Box(Modifier.size(24.dp).clip(CircleShape).background(if (calendar.visible) color else Color.Transparent)
-                                .then(if (calendar.visible) Modifier else Modifier.background(color.copy(alpha = 0.18f))), contentAlignment = Alignment.Center) {
-                                if (calendar.visible) BasicText("✓", style = style(14f, 700, Color.White))
+            key(revision) {
+                val groups = linkedMapOf<String, List<CalendarInfo>>("LICAL" to store.calendars)
+                store.deviceCalendars.groupBy { it.account }.forEach { (account, list) ->
+                    groups[account] = list.mapNotNull { store.calendar(DEVICE + it.id) }
+                }
+                groups.forEach { (account, list) ->
+                    BasicText((if (account == "LICAL") "LiCal" else account).uppercase(), style = style(13f, 400, colors.secondary),
+                        modifier = Modifier.padding(start = 32.dp, top = 14.dp, bottom = 6.dp))
+                    Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
+                        list.forEachIndexed { index, calendar ->
+                            Row(Modifier.fillMaxWidth().clickable { store.setVisible(calendar.id, !calendar.visible) }.padding(horizontal = 16.dp, vertical = 12.dp),
+                                verticalAlignment = Alignment.CenterVertically) {
+                                val color = colors.system(calendar.color)
+                                Box(Modifier.size(24.dp).clip(CircleShape).background(if (calendar.visible) color else color.copy(alpha = 0.18f)),
+                                    contentAlignment = Alignment.Center) {
+                                    if (calendar.visible) BasicText("✓", style = style(14f, 700, Color.White))
+                                }
+                                BasicText(calendar.name, style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 14.dp).weight(1f))
+                                if (store.isReadOnly(calendar.id)) BasicText("nur lesen", style = style(13f, 400, colors.secondary))
                             }
-                            BasicText(calendar.name, style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 14.dp))
+                            if (index < list.lastIndex) Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
                         }
-                        if (index < store.calendars.lastIndex) Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
+                    }
+                }
+                if (!store.devicePermitted()) {
+                    Column(Modifier.padding(16.dp).clip(RoundedCornerShape(12.dp)).background(card).clickable {
+                        permission.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR))
+                    }.padding(16.dp)) {
+                        BasicText("Kalender des Handys zeigen", style = style(17f, 400, colors.red))
+                        BasicText("Google (über DAVx⁵), Feiertage und andere Kalender des Handys erscheinen in LiCal und lassen sich hier bearbeiten. Es wird nichts kopiert.",
+                            style = style(13f, 400, colors.secondary), modifier = Modifier.padding(top = 4.dp))
                     }
                 }
             }

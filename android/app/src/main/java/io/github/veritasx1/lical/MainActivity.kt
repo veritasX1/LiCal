@@ -11,7 +11,13 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         Settings.init(this)
-        val store = Store(File(filesDir, "kalender.json"))
+        val store = Store(File(filesDir, "kalender.json"), DeviceCalendars(this))
+        store.refreshDevice()
+        // DAVx⁵ (or another app) changed the phone's calendars: draw again.
+        contentResolver.registerContentObserver(android.provider.CalendarContract.CONTENT_URI, true,
+            object : android.database.ContentObserver(android.os.Handler(mainLooper)) {
+                override fun onChange(selfChange: Boolean) = store.refreshDevice()
+            })
         setContent { LiCalApp(store) }
     }
 }
