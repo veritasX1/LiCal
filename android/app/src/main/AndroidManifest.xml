@@ -66,6 +66,38 @@
                 <data android:mimeType="text/calendar" />
             </intent-filter>
         </activity>
+        <!-- The iPhone's calendar widgets (card b1a0984b): Als Nächstes, Monat, Liste. -->
+        <receiver android:name=".UpNextWidget" android:exported="false" android:label="@string/widget_upnext_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_upnext" />
+        </receiver>
+        <receiver android:name=".MonthWidget" android:exported="false" android:label="@string/widget_month_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_month" />
+        </receiver>
+        <receiver android:name=".ListWidget" android:exported="false" android:label="@string/widget_list_label">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+                <action android:name="android.intent.action.TIME_SET" />
+                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
+                <action android:name="android.intent.action.BOOT_COMPLETED" />
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_list" />
+        </receiver>
+        <service android:name=".CalendarWatchJob" android:exported="false" android:permission="android.permission.BIND_JOB_SERVICE" />
         <!-- "LiCal – Datum": Apple's calendar icon with today's date as a 1×1 widget. -->
         <receiver android:name=".DateWidget" android:exported="false" android:label="@string/date_widget_label">
             <intent-filter>

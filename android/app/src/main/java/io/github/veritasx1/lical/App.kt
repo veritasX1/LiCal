@@ -236,13 +236,21 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                     }
                 }
                 HolidaysGroup(store, card)
-                // The launcher cannot change app icons daily: the date as a widget instead (Apple's icon look).
+                // Widgets like the iPhone's (card b1a0984b) – the launcher shows its own "Hinzufügen" dialog.
                 val context = androidx.compose.ui.platform.LocalContext.current
-                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).clip(RoundedCornerShape(12.dp)).background(card)
-                    .clickable { DateWidget.pin(context) }.padding(horizontal = 16.dp, vertical = 12.dp)) {
-                    BasicText("Datum auf den Startbildschirm", style = style(17f, 400, colors.red))
-                    BasicText("Apples Kalender-Symbol mit dem heutigen Datum – wechselt um Mitternacht.",
-                        style = style(13f, 400, colors.secondary), modifier = Modifier.padding(top = 2.dp))
+                var widgetsOpen by remember { mutableStateOf(false) }
+                Column(Modifier.padding(start = 16.dp, end = 16.dp, top = 22.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
+                    Column(Modifier.fillMaxWidth().clickable { widgetsOpen = !widgetsOpen }.padding(horizontal = 16.dp, vertical = 12.dp)) {
+                        BasicText("Widgets auf den Startbildschirm", style = style(17f, 400, colors.red))
+                        BasicText("Als Nächstes, Monat, Liste – und Apples Kalender-Symbol mit dem heutigen Datum.",
+                            style = style(13f, 400, colors.secondary), modifier = Modifier.padding(top = 2.dp))
+                    }
+                    if (widgetsOpen) listOf("Als Nächstes" to UpNextWidget::class.java, "Monat" to MonthWidget::class.java,
+                        "Liste" to ListWidget::class.java, "Datum (wie ein App-Symbol)" to DateWidget::class.java).forEach { (name, type) ->
+                        Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
+                        BasicText(name, style = style(17f, 400, colors.label), modifier = Modifier.fillMaxWidth()
+                            .clickable { DateWidget.pin(context, type); widgetsOpen = false }.padding(horizontal = 16.dp, vertical = 12.dp))
+                    }
                 }
                 // Settings (iOS: Settings › Kalender): default calendar, time zone support.
                 var defaultOpen by remember { mutableStateOf(false) }

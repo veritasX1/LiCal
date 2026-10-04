@@ -26,7 +26,9 @@ class DateWidget : AppWidgetProvider() {
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
         if (intent.action in listOf(TURN, Intent.ACTION_TIME_CHANGED, Intent.ACTION_TIMEZONE_CHANGED, Intent.ACTION_BOOT_COMPLETED,
-                Intent.ACTION_MY_PACKAGE_REPLACED)) refresh(context)
+                Intent.ACTION_MY_PACKAGE_REPLACED)) {
+            if (intent.action == TURN) CalendarWidgets.refresh(context) else refresh(context)  // midnight: all widgets turn over
+        }
     }
 
     companion object {
@@ -55,10 +57,10 @@ class DateWidget : AppWidgetProvider() {
             else alarms.setAndAllowWhileIdle(AlarmManager.RTC, at, midnight(context))
         }
 
-        /** "Datum auf den Startbildschirm": asks the launcher to place the widget (it shows its own dialog). */
-        fun pin(context: Context): Boolean {
+        /** "Widgets auf den Startbildschirm": asks the launcher to place the widget (it shows its own dialog). */
+        fun pin(context: Context, type: Class<*> = DateWidget::class.java): Boolean {
             val manager = context.getSystemService(AppWidgetManager::class.java) ?: return false
-            return manager.isRequestPinAppWidgetSupported && manager.requestPinAppWidget(ComponentName(context, DateWidget::class.java), null, null)
+            return manager.isRequestPinAppWidgetSupported && manager.requestPinAppWidget(ComponentName(context, type), null, null)
         }
     }
 }

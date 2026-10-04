@@ -24,13 +24,16 @@ class MainActivity : ComponentActivity() {
                 watching = true
                 contentResolver.registerContentObserver(android.provider.CalendarContract.CONTENT_URI, true,
                     object : android.database.ContentObserver(android.os.Handler(mainLooper)) {
-                        override fun onChange(selfChange: Boolean) = store.refreshDevice()
+                        override fun onChange(selfChange: Boolean) {
+                            store.refreshDevice()
+                            Thread { CalendarWidgets.refresh(applicationContext) }.start()
+                        }
                     })
             }
         }
         store.refreshDevice()
         // Alerts (card 91adf47e): set the alarm now and after every change of LiCal's events.
-        store.onSaved = { Thread { Reminders.ring(applicationContext) }.start() }
+        store.onSaved = { Thread { Reminders.ring(applicationContext); CalendarWidgets.refresh(applicationContext) }.start() }
         Thread { Reminders.ring(applicationContext) }.start()
         this.store = store
         // Opened from a notification or by another app (LiCal as the phone's calendar app).
