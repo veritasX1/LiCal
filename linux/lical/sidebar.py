@@ -6,7 +6,7 @@ from datetime import date, timedelta
 import gi
 
 gi.require_version("Gtk", "4.0")
-from gi.repository import GObject, Gtk
+from gi.repository import GLib, GObject, Gtk
 
 from . import rules, theme
 
@@ -135,6 +135,9 @@ class Sidebar(Gtk.Box):
         self.list.append(heading)
         for calendar in self.store.calendars:
             self.list.append(self.calendar_row(calendar))
+        add = Gtk.Button(label="Neuer Kalender", css_classes=["flat", "lical-sidebar-add"], halign=Gtk.Align.START, margin_start=10, margin_top=4)
+        add.connect("clicked", lambda _b: self.new_calendar(add))
+        self.list.append(add)
 
     def calendar_row(self, calendar):
         row = Gtk.Box(spacing=8, css_classes=["lical-sidebar-row"])
@@ -149,5 +152,85 @@ class Sidebar(Gtk.Box):
             self.store.set_visible(calendar["id"], check.active)
         click.connect("released", toggle)
         row.add_controller(click)
-        row.set_tooltip_text("Ein- oder ausblenden")
+        # Right click: rename, color, delete (like the Mac's sidebar).
+        menu = Gtk.GestureClick(button=3)
+        menu.connect("pressed", lambda gesture, *_a: (gesture.set_state(Gtk.EventSequenceState.CLAIMED), self.calendar_menu(row, calendar)))
+        row.add_controller(menu)
+        row.set_tooltip_text("Ein- oder ausblenden · Rechtsklick: Name, Farbe, Löschen")
         return row
+
+    # ---- managing calendars ----
+
+    def popover(self, parent, child):
+        popover = Gtk.Popover(child=child)
+        popover.set_parent(parent)
+        popover.connect("closed", lambda p: GLib.idle_add(lambda: p.unparent() and False))
+        popover.popup()
+        return popover
+
+    def colors_row(self, chosen, on_pick):
+        row = Gtk.Box(spacing=6)
+        for name in theme.CALENDAR_COLORS:
+            dot = Gtk.DrawingArea(content_width=20, content_height=20)
+            color = theme.system(name)
+
+            def draw(_a, cr, w, h, color=color, name=name):
+                cr.set_source_rgb(*color)
+                theme.circle(cr, w / 2, h / 2, 8)
+                cr.fill()
+                if name == chosen:
+                    cr.set_source_rgb(1, 1, 1)
+                    theme.circle(cr, w / 2, h / 2, 3)
+                    cr.fill()
+            dot.set_draw_func(draw)
+            dot.set_cursor_from_name("pointer")
+            dot.set_tooltip_text(name)
+            click = Gtk.GestureClick()
+            click.connect("released", lambda *_a, name=name: on_pick(name))
+            dot.add_controller(click)
+            row.append(dot)
+        return row
+
+    def calendar_menu(self, row, calendar):
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=10, margin_end=10, margin_top=10, margin_bottom=10)
+        name = Gtk.Entry(text=calendar["name"])
+        box.append(name)
+        box.append(self.colors_row(calendar["color"], lambda color: (self.store.update_calendar(calendar["id"], color=color), popover.popdown())))
+        delete = Gtk.Button(label="Kalender löschen …", css_classes=["flat", "lical-delete"], halign=Gtk.Align.START)
+        box.append(delete)
+        popover = self.popover(row, box)
+        name.connect("activate", lambda entry: (self.store.update_calendar(calendar["id"], name=entry.get_text().strip() or calendar["name"]), popover.popdown()))
+        popover.connect("closed", lambda _p: self.store.update_calendar(calendar["id"], name=name.get_text().strip() or calendar["name"])
+                        if name.get_text().strip() != calendar["name"] else None)
+        delete.connect("clicked", lambda _b: (popover.popdown(), self.ask_delete_calendar(calendar)))
+
+    def ask_delete_calendar(self, calendar):
+        from gi.repository import Adw
+        count = sum(1 for event in self.store.events if event.get("calendar") == calendar["id"])
+        if len(self.store.calendars) <= 1:
+            return
+        dialog = Adw.AlertDialog(heading=f"„{calendar['name']}“ löschen?",
+                                 body=f"Der Kalender und seine {count} Termine werden gelöscht." if count else "Der Kalender ist leer.")
+        dialog.add_response("cancel", "Abbrechen")
+        dialog.add_response("delete", "Löschen")
+        dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_close_response("cancel")
+        dialog.connect("response", lambda _d, response: self.store.delete_calendar(calendar["id"]) if response == "delete" else None)
+        dialog.present(self.get_root())
+        self.delete_dialog = dialog
+
+    def new_calendar(self, anchor):
+        used = {calendar["color"] for calendar in self.store.calendars}
+        color = next((name for name in theme.CALENDAR_COLORS if name not in used), "blue")
+        box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=10, margin_end=10, margin_top=10, margin_bottom=10)
+        name = Gtk.Entry(placeholder_text="Name des Kalenders")
+        box.append(name)
+        chosen = {"color": color}
+        holder = Gtk.Box()
+        holder.append(self.colors_row(color, lambda pick: (chosen.update(color=pick), holder.remove(holder.get_first_child()),
+                                                           holder.append(self.colors_row(pick, lambda p: chosen.update(color=p))))))
+        box.append(holder)
+        popover = self.popover(anchor, box)
+        name.connect("activate", lambda entry: (self.store.add_calendar(entry.get_text().strip(), chosen["color"]), popover.popdown())
+                     if entry.get_text().strip() else None)
+        name.grab_focus()

@@ -1,0 +1,199 @@
+"""Card 9b27d02a: the Mac's ways of working in the real window (isolated folder) – ＋ in plain language,
+keyboard shortcuts, search, dragging to create/move/resize, dragging in the month, calendars in the
+sidebar, moving an event to another calendar, the day view's right column. Pictures with --shots."""
+
+import os
+import sys
+import tempfile
+import time
+from datetime import date, datetime, timedelta
+from pathlib import Path
+
+SCRATCH = tempfile.mkdtemp(prefix="lical-test-")
+os.environ["XDG_DATA_HOME"] = os.environ["XDG_CONFIG_HOME"] = os.environ["XDG_CACHE_HOME"] = SCRATCH
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+import gi  # noqa: E402
+
+gi.require_version("Gtk", "4.0")
+gi.require_version("Adw", "1")
+gi.require_version("Gdk", "4.0")
+gi.require_version("Graphene", "1.0")
+from gi.repository import Gdk, GLib, Graphene, Gtk  # noqa: E402
+
+from lical import app as app_module, rules, store as store_module  # noqa: E402
+
+SHOTS = Path(sys.argv[sys.argv.index("--shots") + 1]) if "--shots" in sys.argv else None
+CTRL = Gdk.ModifierType.CONTROL_MASK
+ALT = Gdk.ModifierType.ALT_MASK
+SHIFT = Gdk.ModifierType.SHIFT_MASK
+
+
+def settle(seconds=0.3):
+    context = GLib.MainContext.default()
+    end = time.time() + seconds
+    while time.time() < end:
+        context.iteration(False)
+        time.sleep(0.005)
+
+
+def shot(widget, name):
+    if SHOTS is None:
+        return
+    SHOTS.mkdir(parents=True, exist_ok=True)
+    for _attempt in range(10):  # the window may still be drawing (a popover just opened)
+        settle(0.2)
+        width, height = widget.get_width(), widget.get_height()
+        snapshot = Gtk.Snapshot()
+        Gtk.WidgetPaintable.new(widget).snapshot(snapshot, width, height)
+        node = snapshot.to_node()
+        if node is not None:
+            widget.get_native().get_renderer().render_texture(node, Graphene.Rect().init(0, 0, width, height)).save_to_png(str(SHOTS / name))
+            return
+
+
+class Test(app_module.Application):
+    def do_activate(self):
+        try:
+            self.run_checks()
+            print("ok – Bedienung wie auf dem Mac (Ubuntu)")
+        except Exception:
+            import traceback
+            traceback.print_exc()
+            sys.stdout.flush()
+            os._exit(1)
+        sys.stdout.flush()
+        os._exit(0)
+
+    def run_checks(self):
+        app_module.load_css()
+        path = Path(SCRATCH) / "kalender.json"
+        store = store_module.Store(path)
+        window = app_module.CalendarWindow(self, store)
+        window.set_default_size(1240, 820)
+        window.present()
+        settle()
+        key = lambda keyval, state=0: window.on_key(None, keyval, 0, state)  # noqa: E731
+
+        # Views and navigation by keyboard.
+        for keyval, mode in ((Gdk.KEY_1, "day"), (Gdk.KEY_2, "week"), (Gdk.KEY_3, "month"), (Gdk.KEY_4, "year")):
+            assert key(keyval, CTRL) and window.mode == mode
+        key(Gdk.KEY_3, CTRL)
+        start = window.day
+        key(Gdk.KEY_Right, CTRL)
+        assert window.day == rules.add_months(start.replace(day=1), 1)
+        key(Gdk.KEY_t, CTRL)
+        assert window.day == date.today()
+
+        # ＋ in plain language.
+        key(Gdk.KEY_n, CTRL)
+        settle()
+        window.quick_entry.set_text("Fußballspiel Samstag von 11–13 Uhr")
+        settle(0.1)
+        window.quick_entry.emit("activate")
+        settle(0.6)
+        event = store.events[0]
+        saturday = date.today() + timedelta(days=(5 - date.today().weekday()) % 7)
+        assert (event["title"], event["start"], event["end"]) == ("Fußballspiel", f"{saturday}T11:00", f"{saturday}T13:00"), event
+        window.inspector.popdown()
+        settle(0.2)
+
+        # Search finds it, Enter opens it in the day view.
+        window.search_entry.set_text("fußball")
+        window.show_search("fußball")
+        assert [hit["id"] for hit in window.search_hits] == [event["id"]]
+        window.open_first_hit()
+        settle(0.6)
+        assert window.mode == "day" and window.day == saturday and window.inspector.get_visible()
+        if SHOTS:
+            shot(window, "tag-rechte-spalte.png")
+        window.inspector.popdown()
+        window.search_entry.set_text("")
+        window.show_search("")
+        settle(0.2)
+        assert not window.search("gibtsnicht")
+
+        # Ctrl+Alt+arrows: 15 minutes later, a day later.
+        window.day_view.selected_key = f"{event['id']}@{event['start']}"
+        window.day_view.selected_item = next(i for i in store.occurrences(saturday, saturday + timedelta(days=1)) if i["id"] == event["id"])
+        window.set_focus(None)
+        key(Gdk.KEY_Down, CTRL | ALT)
+        assert store.events[0]["start"] == f"{saturday}T11:15", store.events[0]
+        key(Gdk.KEY_Right, CTRL | ALT)
+        assert store.events[0]["start"] == f"{saturday + timedelta(days=1)}T11:15"
+
+        # Week view: drag over free time creates; drag the event moves; pulling its edge lengthens.
+        window.go_to(saturday)
+        key(Gdk.KEY_2, CTRL)
+        settle(0.5)
+        view = window.week_view
+        width = view.body.get_width()
+        column = view.columns(width)[0][1]
+        monday = rules.week_start(saturday)
+        x_tuesday = view.columns(width)[1][0] + column / 2
+        y = lambda hour: 6 + hour * 50  # noqa: E731
+        view.on_drag_begin(None, x_tuesday, y(14))
+        view.drag["active"] = True
+        view.drag.update(dx=0, dy=y(16) - y(14))
+        view.on_drag_end(None, 0, 0)
+        settle(0.6)
+        created = next(e for e in store.events if e["start"] == f"{monday + timedelta(days=1)}T14:00")
+        assert created["end"] == f"{monday + timedelta(days=1)}T16:00", created
+        window.inspector.popdown()
+        settle(0.3)
+        area = view.area_of(f"{created['id']}@{created['start']}")
+        _header, ax, ay, aw, ah = area
+        view.on_drag_begin(None, ax + 20, ay + 10)
+        assert view.drag["kind"] == "move"
+        view.drag.update(dx=column, dy=50, active=True)  # a day later, an hour later
+        view.on_drag_end(None, 0, 0)
+        settle(0.3)
+        moved = next(e for e in store.events if e["id"] == created["id"])
+        assert (moved["start"], moved["end"]) == (f"{monday + timedelta(days=2)}T15:00", f"{monday + timedelta(days=2)}T17:00"), moved
+        settle(0.3)
+        _header, ax, ay, aw, ah = view.area_of(f"{moved['id']}@{moved['start']}")
+        view.on_drag_begin(None, ax + 20, ay + ah - 3)
+        assert view.drag["kind"] == "resize"
+        view.drag.update(dy=25, active=True)  # half an hour longer
+        view.on_drag_end(None, 0, 0)
+        assert next(e for e in store.events if e["id"] == created["id"])["end"] == f"{monday + timedelta(days=2)}T17:30"
+
+        # Month: drag an event to another day.
+        key(Gdk.KEY_3, CTRL)
+        settle(0.5)
+        month = window.month_view
+        occurrence_key = f"{created['id']}@{monday + timedelta(days=2)}T15:00"
+        ax, ay, aw, ah = month.area_of(occurrence_key)
+        target = next(a for a in month.areas if a[0] == "day" and a[1] == monday + timedelta(days=4))
+        month.on_drag_begin(None, ax + 5, ay + 5)
+        month.drag.update(dx=target[2] + 10 - (ax + 5), dy=target[3] + 10 - (ay + 5), active=True)
+        month.on_drag_end(None, 0, 0)
+        assert next(e for e in store.events if e["id"] == created["id"])["start"] == f"{monday + timedelta(days=4)}T15:00"
+
+        # Calendars: new, rename, color, delete; an event into another calendar.
+        calendar = store.add_calendar("Verein", "purple")
+        window.sidebar.refresh()
+        store.update_calendar(calendar["id"], name="Sportverein", color="teal")
+        assert store.calendar(calendar["id"]) == {**calendar, "name": "Sportverein", "color": "teal"}
+        item = next(i for i in store.occurrences(monday, monday + timedelta(days=7)) if i["id"] == created["id"])
+        window.set_calendar(item, calendar["id"])
+        assert next(e for e in store.events if e["id"] == created["id"])["calendar"] == calendar["id"]
+        assert store.delete_calendar(calendar["id"])
+        assert all(e["id"] != created["id"] for e in store.events)  # its events went with it
+        assert store_module.Store(path).calendars == store.calendars  # saved
+
+        # Tab selects the next event; Delete removes the selected one.
+        key(Gdk.KEY_1, CTRL)
+        window.go_to(saturday + timedelta(days=1))
+        settle(0.3)
+        window.set_focus(None)
+        key(Gdk.KEY_Tab)
+        assert window.day_view.selected_item["title"] == "Fußballspiel"
+        key(Gdk.KEY_Delete)
+        assert not store.events
+        if SHOTS:
+            window.go_to(date.today())
+            shot(window, "monat.png")
+
+
+Test(application_id="io.github.veritasx1.LiCalMacTest").run([])

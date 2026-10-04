@@ -24,6 +24,7 @@ class MonthView(Gtk.DrawingArea):
         "more-activated": (GObject.SignalFlags.RUN_FIRST, None, (object,)),      # "N weitere": the day view
         "event-activated": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),  # click: selected; occurrence, area (x, y, w, h)
         "event-opened": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),     # double click: the inspector
+        "event-moved": (GObject.SignalFlags.RUN_FIRST, None, (object, object, object)),  # dragged to another day: occurrence, days, None
         "month-changed": (GObject.SignalFlags.RUN_FIRST, None, (int,)),         # wheel: ±1
     }
 
@@ -39,6 +40,12 @@ class MonthView(Gtk.DrawingArea):
         click = Gtk.GestureClick()
         click.connect("pressed", self.on_pressed)
         self.add_controller(click)
+        drag = Gtk.GestureDrag()
+        drag.connect("drag-begin", self.on_drag_begin)
+        drag.connect("drag-update", self.on_drag_update)
+        drag.connect("drag-end", self.on_drag_end)
+        self.add_controller(drag)
+        self.drag = None
         scroll = Gtk.EventControllerScroll(flags=Gtk.EventControllerScrollFlags.VERTICAL | Gtk.EventControllerScrollFlags.DISCRETE)
         scroll.connect("scroll", lambda _c, _dx, dy: (self.emit("month-changed", 1 if dy > 0 else -1), True)[1])
         self.add_controller(scroll)
@@ -112,6 +119,8 @@ class MonthView(Gtk.DrawingArea):
                 if hidden:
                     theme.text(cr, f"{hidden} weitere", x + 7, y + 2, 11, palette.secondary, weight=500)
                     self.areas.append(("more", week[column], x, y, column_width - 8, ROW))
+        if self.drag and self.drag.get("active"):
+            self.draw_drag(cr, palette)
 
     def draw_day_number(self, cr, palette, day, today, right, top):
         # The first of each month carries the month's name, like on the Mac ("1. Nov.").
@@ -158,6 +167,53 @@ class MonthView(Gtk.DrawingArea):
         self.areas.append(("event", item, x, y, width, ROW))
 
     # ------------------------------------------------------------------
+
+    # ---- dragging an event to another day (like the Mac) ----
+
+    def on_drag_begin(self, gesture, x, y):
+        area = self.hit(x, y)
+        self.drag = {"item": area[1], "x": x, "y": y, "dx": 0, "dy": 0, "active": False} if area and area[0] == "event" else None
+
+    def on_drag_update(self, gesture, dx, dy):
+        if not self.drag:
+            return
+        self.drag.update(dx=dx, dy=dy)
+        if not self.drag["active"] and (abs(dx) > 5 or abs(dy) > 5):
+            self.drag["active"] = True
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        if self.drag["active"]:
+            self.queue_draw()
+
+    def drag_target(self):
+        drag = self.drag
+        target = next((a for a in self.areas if a[0] == "day" and a[2] <= drag["x"] + drag["dx"] < a[2] + a[4]
+                       and a[3] <= drag["y"] + drag["dy"] < a[3] + a[5]), None)
+        return target[1] if target else None
+
+    def on_drag_end(self, gesture, dx, dy):
+        drag = self.drag
+        if not drag or not drag["active"]:
+            self.drag = None
+            return
+        target = self.drag_target()
+        self.drag = None
+        self.queue_draw()
+        if target is not None:
+            days = (target - rules.days_covered(drag["item"])[0]).days
+            if days:
+                self.emit("event-moved", drag["item"], days, None)
+
+    def draw_drag(self, cr, palette):
+        target = self.drag_target()
+        if target is None:
+            return
+        area = next(a for a in self.areas if a[0] == "day" and a[1] == target)
+        calendar = self.store.calendar(self.drag["item"]["calendar"])
+        color = theme.system(calendar["color"] if calendar else "blue")
+        cr.set_source_rgba(*color, 0.18)
+        cr.rectangle(area[2] + 1, area[3] + 1, area[4] - 2, area[5] - 2)
+        cr.fill()
+        theme.text(cr, self.drag["item"].get("title", ""), area[2] + 8, area[3] + area[5] - 22, 11.5, palette.label, weight=600, width=area[4] - 16)
 
     def area_of(self, key):
         """Where an occurrence is drawn (for the inspector's arrow), or None."""

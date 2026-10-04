@@ -23,6 +23,8 @@ class TimelineView(Gtk.Box):
         "event-activated": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),
         "event-opened": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),
         "slot-activated": (GObject.SignalFlags.RUN_FIRST, None, (object,)),  # double click on an empty hour: datetime
+        "range-selected": (GObject.SignalFlags.RUN_FIRST, None, (object, object)),  # dragged over free time: start, end
+        "event-moved": (GObject.SignalFlags.RUN_FIRST, None, (object, object, object)),  # occurrence, new start, new end
     }
 
     def __init__(self, store, days=7):
@@ -46,6 +48,15 @@ class TimelineView(Gtk.Box):
             click.connect("pressed", handler)
             area.add_controller(click)
         self.scrolled_once = False
+        self.drag = None
+        drag = Gtk.GestureDrag()
+        drag.connect("drag-begin", self.on_drag_begin)
+        drag.connect("drag-update", self.on_drag_update)
+        drag.connect("drag-end", self.on_drag_end)
+        self.body.add_controller(drag)
+        motion = Gtk.EventControllerMotion()
+        motion.connect("motion", self.on_motion)
+        self.body.add_controller(motion)
         GLib.timeout_add_seconds(60, self.tick)
 
     def tick(self):
@@ -194,10 +205,13 @@ class TimelineView(Gtk.Box):
             cr.line_to(round(x) - 0.5, height)
             cr.stroke()
         for (x, column), day in zip(columns, days):
+            # The day first: hit tests go from the last entry back, so events win over their day.
+            self.body_areas.append(("day", day, x, 0, column, height))
             for block in rules.timeline_layout(self.items, day):
                 item = next(item for item in self.items if item["key"] == block["key"])
                 self.draw_block(cr, palette, item, block, x, column)
-            self.body_areas.append(("day", day, x, 0, column, height))
+        if self.drag and self.drag.get("active"):
+            self.draw_drag(cr, palette, columns)
         # Now: a red line across today with the time in the gutter.
         if days[0] <= now.date() <= days[-1]:
             y = 6 + (now.hour * 60 + now.minute) / 60 * HOUR
@@ -243,6 +257,94 @@ class TimelineView(Gtk.Box):
             theme.text(cr, "  ·  ".join(lines) if width > 170 else lines[-1], left + 8, top + 19, 11, text_color + (0.8,), width=width - 12)
         cr.restore()
         self.body_areas.append(("event", item, left, top, width, height))
+
+    # ---- dragging: select a time range, move an event, pull its end (15-minute steps) ----
+
+    def moment_at(self, x, y, width):
+        """(day, minutes from midnight, snapped to 15) under a point of the hours."""
+        columns = self.columns(width)
+        index = max(0, min(self.days - 1, int((x - GUTTER) // columns[0][1]))) if x >= GUTTER else 0
+        minutes = int(round(max(0, min(24 * 60, (y - 6) / HOUR * 60)) / 15) * 15)
+        return self.day_list()[index], minutes
+
+    def on_motion(self, _controller, x, y):
+        area = self.find(self.body_areas, x, y)
+        edge = area and area[0] == "event" and y > area[3] + area[5] - 6
+        self.body.set_cursor_from_name("ns-resize" if edge else "default")
+
+    def on_drag_begin(self, gesture, x, y):
+        area = self.find(self.body_areas, x, y)
+        if area and area[0] == "event":
+            kind = "resize" if y > area[3] + area[5] - 6 else "move"
+            self.drag = {"kind": kind, "item": area[1], "x": x, "y": y, "dx": 0, "dy": 0, "active": False}
+        elif area:
+            self.drag = {"kind": "create", "x": x, "y": y, "dx": 0, "dy": 0, "active": False}
+        else:
+            self.drag = None
+
+    def on_drag_update(self, gesture, dx, dy):
+        if not self.drag:
+            return
+        self.drag.update(dx=dx, dy=dy)
+        if not self.drag["active"] and (abs(dx) > 4 or abs(dy) > 4):
+            self.drag["active"] = True
+            gesture.set_state(Gtk.EventSequenceState.CLAIMED)
+        if self.drag["active"]:
+            self.body.queue_draw()
+
+    def drag_result(self, width):
+        """What the drag means now: (start, end) as datetimes."""
+        drag = self.drag
+        if drag["kind"] == "create":
+            day_a, minute_a = self.moment_at(drag["x"], drag["y"], width)
+            day_b, minute_b = self.moment_at(drag["x"] + drag["dx"], drag["y"] + drag["dy"], width)
+            a = datetime(day_a.year, day_a.month, day_a.day) + timedelta(minutes=minute_a)
+            b = datetime(day_b.year, day_b.month, day_b.day) + timedelta(minutes=minute_b)
+            if self.days == 1 or day_a == day_b:
+                b = datetime(day_a.year, day_a.month, day_a.day) + timedelta(minutes=minute_b)
+            a, b = min(a, b), max(a, b)
+            return a, max(b, a + timedelta(minutes=15))
+        item = drag["item"]
+        start = rules.as_datetime(rules.parse(item["start"]))
+        end = rules.as_datetime(rules.parse(item["end"]))
+        shift = timedelta(minutes=round(drag["dy"] / HOUR * 60 / 15) * 15)
+        if drag["kind"] == "resize":
+            return start, max(start + timedelta(minutes=15), end + shift)
+        days = round(drag["dx"] / self.columns(width)[0][1]) if self.days == 7 else 0
+        return start + shift + timedelta(days=days), end + shift + timedelta(days=days)
+
+    def draw_drag(self, cr, palette, columns):
+        start, end = self.drag_result(self.body.get_width())
+        color = palette.red if self.drag["kind"] == "create" else self.color(self.drag["item"])
+        for (x, column), day in zip(columns, self.day_list()):
+            day_start = datetime(day.year, day.month, day.day)
+            top = max(start, day_start)
+            bottom = min(end, day_start + timedelta(days=1))
+            if bottom <= top:
+                continue
+            y1 = 6 + (top - day_start).total_seconds() / 3600 * HOUR
+            y2 = 6 + (bottom - day_start).total_seconds() / 3600 * HOUR
+            cr.set_source_rgba(*color, 0.35)
+            theme.rounded(cr, x + 2, y1 + 1, column - 6, y2 - y1 - 2, 5)
+            cr.fill()
+            cr.set_source_rgba(*color, 0.9)
+            cr.set_line_width(1.2)
+            theme.rounded(cr, x + 2, y1 + 1, column - 6, y2 - y1 - 2, 5)
+            cr.stroke()
+            theme.text(cr, f"{start.strftime('%H:%M')}–{end.strftime('%H:%M')}", x + 8, y1 + 3, 11, palette.label, weight=600)
+
+    def on_drag_end(self, gesture, dx, dy):
+        drag, self.drag = self.drag, None
+        if not drag or not drag.get("active"):
+            return
+        self.drag = drag
+        start, end = self.drag_result(self.body.get_width())
+        self.drag = None
+        self.body.queue_draw()
+        if drag["kind"] == "create":
+            self.emit("range-selected", start, end)
+        else:
+            self.emit("event-moved", drag["item"], start, end)
 
     def color(self, item):
         calendar = self.store.calendar(item["calendar"])

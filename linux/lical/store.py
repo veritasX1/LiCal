@@ -57,6 +57,29 @@ class Store:
             calendar["visible"] = visible
             self.save()
 
+    # ---- calendars (sidebar: new, rename, color, delete) ----
+
+    def add_calendar(self, name, color):
+        calendar = {"id": uuid.uuid4().hex, "name": name, "color": color, "visible": True}
+        self.calendars.append(calendar)
+        self.save()
+        return calendar
+
+    def update_calendar(self, calendar_id, **fields):
+        calendar = self.calendar(calendar_id)
+        if calendar is not None:
+            calendar.update(fields)
+            self.save()
+
+    def delete_calendar(self, calendar_id):
+        """The calendar and its events (the sidebar asks first). The last one stays."""
+        if len(self.calendars) <= 1:
+            return False
+        self.calendars = [calendar for calendar in self.calendars if calendar["id"] != calendar_id]
+        self.events = [event for event in self.events if event.get("calendar") != calendar_id]
+        self.save()
+        return True
+
     def put(self, event):
         event.setdefault("id", uuid.uuid4().hex)
         self.events = [other for other in self.events if other["id"] != event["id"]] + [event]
