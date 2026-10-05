@@ -65,7 +65,7 @@ DEMO = {
            "Urlaub Kreta": "Vacances en Crète", "Messe Köln": "Salon de Cologne", "Koelnmesse": "Koelnmesse",
            "Sprint-Planung": "Planification du sprint", "Steuerberater": "Conseiller fiscal", "Oma besuchen": "Visite chez mamie",
            "Tag der offenen Tür": "Portes ouvertes", "Wochenmarkt": "Marché", "1:1 mit Sabine": "Point avec Sabine",
-           "Abgabe Konzept": "Remise du concept"},
+           "Abgabe Konzept": "Remise du concept", "Review Release 2.2": "Revue de la version 2.2"},
 }.get(os.environ.get("LICAL_LANGUAGE"), {})
 
 
