@@ -17,7 +17,7 @@ EVENTS = [
      "location": "Dr. Weber", "alerts": [15, 1440]},
     {"id": "j", "calendar": "arbeit", "title": "Jour fixe", "allDay": False, "start": "2026-10-05T09:00", "end": "2026-10-05T10:00",
      "rrule": "FREQ=WEEKLY;BYDAY=MO", "exdates": ["2026-10-12"], "alerts": [0]},
-    {"id": "g", "calendar": "familie", "title": "Geburtstag Erika", "allDay": True, "start": "2026-10-08", "end": "2026-10-09", "alerts": [-540, 900]},
+    {"id": "g", "calendar": "familie", "title": "Geburtstag Mia", "allDay": True, "start": "2026-10-08", "end": "2026-10-09", "alerts": [-540, 900]},
     {"id": "o", "calendar": "privat", "title": "Ohne Hinweis", "allDay": False, "start": "2026-10-07T10:00", "end": "2026-10-07T11:00"},
 ]
 WINDOWS = [("2026-10-04T00:00", "2026-10-20T00:00"), ("2026-10-06T08:30", "2026-10-07T08:15"), ("2026-10-07T08:15", "2026-10-07T08:16"),
@@ -50,7 +50,7 @@ def main():
     assert ("Jour fixe", "2026-10-05T09:00") in at and ("Jour fixe", "2026-10-12T09:00") not in at, at  # skipped day
     assert ("Jour fixe", "2026-10-19T09:00") in at
     assert ("Zahnarzt", "2026-10-06T08:30") in at and ("Zahnarzt", "2026-10-07T08:15") in at
-    assert ("Geburtstag Erika", "2026-10-08T09:00") in at and ("Geburtstag Erika", "2026-10-07T09:00") in at
+    assert ("Geburtstag Mia", "2026-10-08T09:00") in at and ("Geburtstag Mia", "2026-10-07T09:00") in at
     assert not any(a["title"] == "Ohne Hinweis" for a in found)
     assert [a["at"] for a in found] == sorted(a["at"] for a in found)
     # An alert rings exactly once: the window (after, until] excludes its start.

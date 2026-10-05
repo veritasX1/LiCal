@@ -80,7 +80,7 @@ hier abgleicht.
 
 ## 6. Zeitlich begrenzte Freigabe eines Mitglieds (c44671e4)
 
-Beispiel: Olaf gibt Erika für die Urlaubsplanung seine Termine von Juni bis August frei, 14 Tage lang.
+Beispiel: Olaf gibt Mia für die Urlaubsplanung seine Termine von Juni bis August frei, 14 Tage lang.
 
 1. **Olaf** wählt „Meinen Kalender freigeben …“: Zeitraum (1.6.–31.8.), Umfang (**nur frei/belegt** oder
    Details, Standard: frei/belegt), gültig bis (Standard 14 Tage, höchstens 90), nur lesen (immer).
@@ -88,17 +88,17 @@ Beispiel: Olaf gibt Erika für die Urlaubsplanung seine Termine von Juni bis Aug
    Zeitraum in der gewählten Fassung enthält – nichts von anderen Teammitgliedern, nichts außerhalb des
    Zeitraums. Der Team-Schlüssel verlässt das Gerät nie.
 3. Ein **QR-Code** zeigt: Olafs Schlüssel-Fingerabdruck, ein Einmal-Token (128 Bit, 10 Minuten gültig),
-   Verbindungshinweise. **Erika** scannt; beide Geräte verbinden sich (WLAN/Bluetooth), prüfen sich über
-   Token + Fingerabdruck (SPAKE2), Erika erhält Schlüssel und Gast-Stream. Ein abfotografierter QR-Code ist
+   Verbindungshinweise. **Mia** scannt; beide Geräte verbinden sich (WLAN/Bluetooth), prüfen sich über
+   Token + Fingerabdruck (SPAKE2), Mia erhält Schlüssel und Gast-Stream. Ein abfotografierter QR-Code ist
    danach wertlos (Token verbraucht).
-4. Bei Erika erscheint ein nur-lesbarer Kalender **„Olaf (bis 18.10.)“**. Sie kann nichts ändern – jede Änderung
+4. Bei Mia erscheint ein nur-lesbarer Kalender **„Olaf (bis 18.10.)“**. Sie kann nichts ändern – jede Änderung
    müsste Olafs Signatur tragen.
-5. **Ablauf**: Erikas LiCal löscht Kalender und Schlüssel zum Ablaufzeitpunkt (auch offline; Ablauf steht
+5. **Ablauf**: Mias LiCal löscht Kalender und Schlüssel zum Ablaufzeitpunkt (auch offline; Ablauf steht
    signiert in der Freigabe). Olafs Gerät veröffentlicht nichts mehr für diese Freigabe; der Server-Briefkasten
    (falls genutzt) löscht per TTL. **Widerruf**: „Freigabe beenden“ wirkt sofort für alles Weitere.
 6. Ehrlicher Hinweis in beiden Blättern: „Was bereits angezeigt wurde, kann nicht zurückgeholt werden.“
 
-Ohne Server muss Olafs Gerät Erika für spätere Änderungen wieder „treffen“ (WLAN zu Hause, Bluetooth). Mit
+Ohne Server muss Olafs Gerät Mia für spätere Änderungen wieder „treffen“ (WLAN zu Hause, Bluetooth). Mit
 Briefkasten auf dem Pi kommen Änderungen auch aus der Ferne an – weiterhin nur verschlüsselt.
 
 ## 7. Bedienung (Apple-Stil)

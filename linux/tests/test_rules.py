@@ -28,7 +28,7 @@ EVENTS = [
     ev("nacht", "2026-10-09T22:00", "2026-10-10T02:00", "Nachtfahrt"),
     ev("messe", "2026-10-14T09:00", "2026-10-16T17:00", "Messe Köln"),
     ev("miete", "2026-01-31", "2026-02-01", "Miete", True, rrule="FREQ=MONTHLY"),
-    ev("geburtstag", "2020-10-08", "2020-10-09", "Erikas Geburtstag", True, rrule="FREQ=YEARLY"),
+    ev("geburtstag", "2020-10-08", "2020-10-09", "Mias Geburtstag", True, rrule="FREQ=YEARLY"),
     ev("sport", "2026-10-01T18:00", "2026-10-01T19:00", "Sport", rrule="FREQ=DAILY;INTERVAL=3;UNTIL=20261015"),
     ev("kurz", "2026-10-07T15:00", "2026-10-07T15:05", "Kurz"),
     ev("mitternacht", "2026-10-07T23:00", "2026-10-08T00:00", "Bis Mitternacht"),

@@ -27,7 +27,7 @@ CASES = [
     ("Oma besuchen übermorgen nachmittag", {"title": "Oma besuchen", "allDay": False, "start": "2026-10-06T15:00", "end": "2026-10-06T16:00"}),
     ("Release 2.2", {"title": "Release 2.2", "allDay": True, "start": "2026-10-04", "end": "2026-10-05"}),
     ("Termin um 3 Uhr nachmittag", {"title": "Termin", "allDay": False, "start": "2026-10-04T15:00", "end": "2026-10-04T16:00"}),
-    ("Geburtstag Erika 8. Oktober", {"title": "Geburtstag Erika", "allDay": True, "start": "2026-10-08", "end": "2026-10-09"}),
+    ("Geburtstag Mia 8. Oktober", {"title": "Geburtstag Mia", "allDay": True, "start": "2026-10-08", "end": "2026-10-09"}),
     # Absences with a deputy (card 471febc2).
     ("Urlaub Mo–Fr Vertretung Jens", {"title": "Urlaub", "allDay": True, "start": "2026-10-05", "end": "2026-10-10", "absence": "urlaub", "deputy": "Jens"}),
     ("krank heute", {"title": "krank", "allDay": True, "start": "2026-10-04", "end": "2026-10-05", "absence": "krank"}),

@@ -126,7 +126,7 @@ def main():
         full.receive(op)
     missing = full.since(phone.heads())
     assert len(missing) == 3 and all(phone.receive(op) for op in missing) and phone.state() == full.state()
-    # Keys: wrapped for Erika only she unwraps; the same safety number on both sides.
+    # Keys: wrapped for Mia only she unwraps; the same safety number on both sides.
     wrapped = crypto.wrap_key(KEY, ERIKA.public, "share x")
     assert crypto.unwrap_key(ERIKA, wrapped, "share x") == KEY
     for wrong in ((EVE, "share x"), (ERIKA, "share y")):
