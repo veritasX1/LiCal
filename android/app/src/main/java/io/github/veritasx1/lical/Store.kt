@@ -1,5 +1,7 @@
 package io.github.veritasx1.lical
 
+import io.github.veritasx1.lical.i18n.tr
+
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.setValue
@@ -14,7 +16,7 @@ data class CalendarInfo(val id: String, val name: String, val color: String, val
 
 /** The computed holiday calendar (card 7a9187d6): read-only, kept apart from the own calendars.
  *  chosen: switched on or off by hand – until then it stays hidden while a phone holiday calendar shows. */
-data class HolidaySettings(val name: String = "Feiertage", val color: String = "purple", val visible: Boolean = true,
+data class HolidaySettings(val name: String = tr("Feiertage"), val color: String = "purple", val visible: Boolean = true,
                            val state: String = "", val chosen: Boolean = false)
 
 /** Calendars and events on this phone: one JSON file in the app's private folder, the same format as
@@ -36,7 +38,7 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
             data.optJSONArray("calendars")?.let { array -> calendars = (0 until array.length()).map { calendarFrom(array.getJSONObject(it)) }.toMutableList() }
             data.optJSONArray("events")?.let { array -> events = (0 until array.length()).map { eventFrom(array.getJSONObject(it)) }.toMutableList() }
             data.optJSONObject("holidays")?.let { json ->
-                holidays = HolidaySettings(json.optString("name", "Feiertage"), json.optString("color", "purple"), json.optBoolean("visible", true),
+                holidays = HolidaySettings(json.optString("name", tr("Feiertage")), json.optString("color", "purple"), json.optBoolean("visible", true),
                     json.optString("state"), json.optBoolean("chosen"))
             }
         }
@@ -173,7 +175,7 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     }
 
     companion object {
-        val DEFAULT_CALENDARS = listOf(CalendarInfo("privat", "Privat", "blue"), CalendarInfo("arbeit", "Arbeit", "orange"), CalendarInfo("familie", "Familie", "green"))
+        val DEFAULT_CALENDARS = listOf(CalendarInfo("privat", tr("Privat"), "blue"), CalendarInfo("arbeit", tr("Arbeit"), "orange"), CalendarInfo("familie", tr("Familie"), "green"))
 
         fun calendarFrom(json: JSONObject) = CalendarInfo(json.getString("id"), json.optString("name"), json.optString("color", "blue"), json.optBoolean("visible", true))
 

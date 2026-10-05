@@ -288,7 +288,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
     }
 }
 
-private fun dateText(day: LocalDate) = "${day.dayOfMonth}. ${MONTHS[day.monthValue - 1].take(3)}${if (MONTHS[day.monthValue - 1].length > 3) "." else ""} ${day.year}"
+private fun dateText(day: LocalDate) = Dates.text(day, weekday = false, short = true)
 
 @Composable
 private fun Group(background: Color, modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {

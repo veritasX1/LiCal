@@ -82,7 +82,7 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
             Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(44.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 when (screen) {
-                    Screen.Month -> BackButton(if (mode == MonthMode.Details) "${MONTHS[visibleMonth.monthValue - 1].take(3)} ${visibleMonth.year}" else visibleMonth.year.toString()) { screen = Screen.Year }
+                    Screen.Month -> BackButton(if (mode == MonthMode.Details) "${Dates.shortMonth(visibleMonth.monthValue)} ${visibleMonth.year}" else visibleMonth.year.toString()) { screen = Screen.Year }
                     Screen.Day -> BackButton(MONTHS[day.monthValue - 1]) { month = YearMonth.from(day); screen = Screen.Month }
                     Screen.Year -> Spacer(Modifier.size(1.dp))
                 }

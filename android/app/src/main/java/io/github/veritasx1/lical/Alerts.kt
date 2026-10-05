@@ -78,7 +78,7 @@ object Alerts {
         var whenText = when (day) {
             today -> tr("Heute")
             today.plusDays(1) -> tr("Morgen")
-            else -> "${WEEKDAYS[day.dayOfWeek.value - 1]}, ${day.dayOfMonth}.${day.monthValue}."
+            else -> "${WEEKDAYS[day.dayOfWeek.value - 1]}, ${Dates.numeric(day, year = false)}"
         }
         whenText += if (alert.allDay) tr(", ganztägig")
         else ", %02d:%02d–%02d:%02d".format(start.at.hour, start.at.minute, Rules.parse(alert.end).at.hour, Rules.parse(alert.end).at.minute)

@@ -79,11 +79,11 @@ def describe(parsed):
     start = rules.parse(parsed["start"])
     end = rules.parse(parsed["end"])
     day = start if not isinstance(start, datetime) else start.date()
-    text = f"{theme.WEEKDAYS_SHORT[day.weekday()]}., {day.day}. {theme.MONTHS[day.month - 1][:3]}."
+    text = theme.date_text(day, year=False, short=True)
     if parsed["allDay"]:
         last = end - timedelta(days=1)
         if last != day:
-            text += f" – {theme.WEEKDAYS_SHORT[last.weekday()]}., {last.day}. {theme.MONTHS[last.month - 1][:3]}."
+            text += " – " + theme.date_text(last, year=False, short=True)
         text += _(" · ganztägig")
     else:
         text += f" · {start.strftime('%H:%M')}–{end.strftime('%H:%M')}"
@@ -276,7 +276,7 @@ class CalendarWindow(Adw.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=260, margin_start=14, margin_end=14,
                       margin_top=12, margin_bottom=12)
         box.append(Gtk.Label(label=item.get("title", ""), xalign=0, wrap=True, css_classes=["lical-inspector-title"]))
-        box.append(Gtk.Label(label=_("{value}, {day}. {value2} {year} · ganztägig", value=theme.WEEKDAYS_LONG[first.weekday()], day=first.day, value2=theme.MONTHS[first.month - 1], year=first.year),
+        box.append(Gtk.Label(label=theme.date_text(first) + " · " + _("ganztägig"),
                              xalign=0, css_classes=["lical-inspector-label"]))
         box.append(Gtk.Label(label=_("{value} – {value2} · nur lesen", value=info['name'], value2=state if info.get('state') else 'bundesweit'), xalign=0,
                              css_classes=["dim-label", "caption"], margin_top=6))
@@ -430,7 +430,7 @@ class CalendarWindow(Adw.ApplicationWindow):
         texts.append(Gtk.Label(label=item.get("title", ""), xalign=0, ellipsize=3, css_classes=["heading"]))
         start = rules.parse(item["start"])
         day = rules.days_covered(item)[0]
-        when = f"{theme.WEEKDAYS_SHORT[day.weekday()]}., {day.day}. {theme.MONTHS[day.month - 1]} {day.year}"
+        when = theme.date_text(day, short=True)
         when += _(" · ganztägig") if item.get("allDay") else f" · {start.strftime('%H:%M')}"
         if item.get("location"):
             when += f" · {item['location']}"
@@ -565,7 +565,7 @@ class CalendarWindow(Adw.ApplicationWindow):
             return dialog
         first = rules.parse(found["start"])
         day = first.date() if isinstance(first, datetime) else first
-        when = f"{theme.WEEKDAYS_LONG[day.weekday()]}, {day.day}. {theme.MONTHS[day.month - 1]} {day.year}"
+        when = theme.date_text(day)
         when += _(", ganztägig") if found["allDay"] else _(", {first:%H:%M}–{parse:%H:%M} Uhr", first=first, parse=rules.parse(found['end']))
         body = when + (f"\n{found['location']}" if found.get("location") else "")
         dialog = Adw.AlertDialog(heading=_("„{value}“ hinzufügen?", value=found['title']), body=body)
@@ -727,7 +727,7 @@ class CalendarWindow(Adw.ApplicationWindow):
         if self.mode == "year":
             self.title.set_markup(f"<b>{self.day.year}</b>")
         elif self.mode == "day":
-            self.title.set_markup(f"<b>{self.day.day}. {month}</b> {self.day.year}  "
+            self.title.set_markup(f"<b>{theme.day_month(self.day)}</b> {self.day.year}  "
                                   f"<span size='60%' foreground='#8e8e93'>{theme.WEEKDAYS_LONG[self.day.weekday()]}</span>")
         else:
             self.title.set_markup(f"<b>{month}</b> {self.day.year}")

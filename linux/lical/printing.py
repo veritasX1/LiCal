@@ -34,7 +34,7 @@ def list_lines(store, first, last, notes):
     while day <= last:
         today = [item for item in items if rules.days_covered(item)[0] <= day <= rules.days_covered(item)[1]]
         if today:
-            lines.append(("day", f"{theme.WEEKDAYS_LONG[day.weekday()]}, {day.day}. {theme.MONTHS[day.month - 1]} {day.year}"))
+            lines.append(("day", theme.date_text(day)))
             for item in today:
                 if item.get("allDay") or rules.days_covered(item)[0] != rules.days_covered(item)[1]:
                     when = _("ganztägig")
@@ -111,7 +111,7 @@ class Printer:
 
     def draw_list(self, cr, palette, number, width):
         first, last = self.months[0], rules.add_months(self.months[-1], 1) - timedelta(days=1)
-        theme.text(cr, f"{first.day}. {theme.MONTHS[first.month - 1]} {first.year} – {last.day}. {theme.MONTHS[last.month - 1]} {last.year}",
+        theme.text(cr, f"{theme.date_text(first, weekday=False)} – {theme.date_text(last, weekday=False)}",
                    MARGIN, MARGIN - 4, 15, palette.label, weight=700)
         y = MARGIN + TITLE
         if not self.lines:
