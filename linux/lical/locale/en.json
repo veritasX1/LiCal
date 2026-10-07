@@ -211,5 +211,8 @@
  "Grün": "Green",
  "Blau": "Blue",
  "Lila": "Purple",
- "Braun": "Brown"
+ "Braun": "Brown",
+ "Bearbeiten": "Edit",
+ "von {from} bis {to}": "from {from} to {to}",
+ "bis {day}, {to}": "until {day}, {to}"
 }

@@ -68,6 +68,8 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
             val calendar = store.defaultCalendar()
             editing = EditRequest(Editing.newEvent(on, java.time.LocalDateTime.now(), calendar, java.util.UUID.randomUUID().toString().replace("-", ""), hour), null, true)
         }
+        // A tap shows the event first (Apple; card 45400a07) – „Bearbeiten“ there opens the editor.
+        var showing by remember { mutableStateOf<Occurrence?>(null) }
         fun edit(item: Occurrence) {
             // A phone calendar's occurrence carries no alerts: take them from the stored event.
             val alerts = if (item.event.id.startsWith(DEVICE)) store.event(item.event.id)?.alerts ?: emptyList() else item.event.alerts
@@ -110,10 +112,10 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                             if (mode == MonthMode.Details) {
                                 // Details: the chosen day stays in the month in view; a tap only chooses it.
                                 MonthDetails(store, if (YearMonth.from(day) == visibleMonth) day else visibleMonth.atDay(1),
-                                    onDay = { picked -> day = picked }, onMonth = { shown -> visibleMonth = shown; month = shown }, onEvent = { edit(it) })
+                                    onDay = { picked -> day = picked }, onMonth = { shown -> visibleMonth = shown; month = shown }, onEvent = { showing = it })
                             } else MonthScreen(store, month, monthList, mode == MonthMode.Compact, onVisibleMonth = { visibleMonth = it }) { picked -> day = picked; screen = Screen.Day }
                         }
-                        Screen.Day -> DayScreen(store, day, onEvent = { edit(it) }, onSlot = { on, hour -> create(on, hour) }) { picked -> day = picked }
+                        Screen.Day -> DayScreen(store, day, onEvent = { showing = it }, onSlot = { on, hour -> create(on, hour) }) { picked -> day = picked }
                         Screen.Year -> YearScreen(visibleMonth.year) { picked -> month = picked; visibleMonth = picked; screen = Screen.Month }
                     }
                 }
@@ -141,6 +143,7 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                 Settings.monthMode = chosen
                 modeMenu = false
             }
+            showing?.let { item -> EventDetails(store, item, onEdit = { showing = null; edit(item) }) { showing = null } }
             editing?.let { request ->
                 EditorSheet(store, request) { saved ->
                     editing = null

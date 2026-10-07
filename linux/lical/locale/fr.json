@@ -211,5 +211,8 @@
  "Grün": "Vert",
  "Blau": "Bleu",
  "Lila": "Violet",
- "Braun": "Marron"
+ "Braun": "Marron",
+ "Bearbeiten": "Modifier",
+ "von {from} bis {to}": "de {from} à {to}",
+ "bis {day}, {to}": "jusqu’au {day}, {to}"
 }

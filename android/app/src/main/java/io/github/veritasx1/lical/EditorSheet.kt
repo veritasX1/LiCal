@@ -55,7 +55,9 @@ import java.time.LocalDate
 import java.time.YearMonth
 
 /** What the editor works on: a new event, or an occurrence of a stored one. */
-data class EditRequest(val event: Event, val occurrenceStart: String?, val isNew: Boolean)
+/** [focusTitle]: false when another app hands the event over (Apple: no keyboard then – taps on the calendar choice landed
+ *  in the title, Michelle 07.10.). */
+data class EditRequest(val event: Event, val occurrenceStart: String?, val isNew: Boolean, val focusTitle: Boolean = true)
 
 private enum class Picker { None, StartDate, StartTime, EndDate, EndTime }
 
@@ -98,7 +100,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
     }
 
     // A new event: the keyboard opens for the title right away (like the iPhone).
-    if (request.isNew) LaunchedEffect(request) { runCatching { titleFocus.requestFocus() } }
+    if (request.isNew && request.focusTitle) LaunchedEffect(request) { runCatching { titleFocus.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp)
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(sheetBackground)) {
