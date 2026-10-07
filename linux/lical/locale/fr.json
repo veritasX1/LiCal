@@ -200,5 +200,16 @@
  "Buß- und Bettag": "Jour de pénitence et de prière",
  "1. Weihnachtstag": "Noël",
  "2. Weihnachtstag": "Lendemain de Noël",
- "Reformationstag": "Fête de la Réformation"
+ "Reformationstag": "Fête de la Réformation",
+ "Kalender hinzufügen": "Ajouter un calendrier",
+ "Kalender bearbeiten": "Modifier le calendrier",
+ "FARBE": "COULEUR",
+ "Kalender löschen": "Supprimer le calendrier",
+ "Rot": "Rouge",
+ "Orange": "Orange",
+ "Gelb": "Jaune",
+ "Grün": "Vert",
+ "Blau": "Bleu",
+ "Lila": "Violet",
+ "Braun": "Marron"
 }

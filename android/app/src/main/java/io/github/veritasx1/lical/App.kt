@@ -205,7 +205,10 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
     val permission = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.RequestMultiplePermissions()) { store.refreshDevice() }
     val card = if (colors.dark) Color(0xFF2C2C2E) else Color.White
+    var editing by remember { mutableStateOf<CalendarInfo?>(null) }
     Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
+        // Like the iPhone: name and color open inside the sheet, „Abbrechen“/„Fertig“ lead back to the list.
+        editing?.let { calendar -> CalendarEditor(store, calendar) { editing = null }; return@Dialog }
         Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
             .background(if (colors.dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)).padding(vertical = 14.dp)
             .verticalScroll(rememberScrollState())) {
@@ -232,9 +235,15 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                                 }
                                 BasicText(calendar.name, style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 14.dp).weight(1f))
                                 if (store.isReadOnly(calendar.id)) BasicText(tr("nur lesen"), style = style(13f, 400, colors.secondary))
+                                // Like the iPhone: ⓘ opens name, color and „Kalender löschen“ – for LiCal's own calendars.
+                                if (account == "LICAL") BasicText("ⓘ", style = style(22f, 400, colors.red), modifier = Modifier.clip(CircleShape)
+                                    .clickable(onClickLabel = tr("Kalender bearbeiten")) { editing = calendar }.padding(horizontal = 6.dp))
                             }
-                            if (index < list.lastIndex) Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
+                            if (index < list.lastIndex || account == "LICAL") Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
                         }
+                        // „Kalender hinzufügen“ (Olaf 07.10.): name and color, only on this device and its own sync – not shared.
+                        if (account == "LICAL") BasicText(tr("Kalender hinzufügen"), style = style(17f, 400, colors.red),
+                            modifier = Modifier.fillMaxWidth().clickable { editing = CalendarInfo("", "", "blue") }.padding(horizontal = 16.dp, vertical = 12.dp))
                     }
                 }
                 HolidaysGroup(store, card)
@@ -352,3 +361,61 @@ private fun HolidaysGroup(store: Store, card: Color) {
 
 @Composable
 private fun key(value: Any, content: @Composable () -> Unit) = androidx.compose.runtime.key(value) { content() }
+
+
+/** New or own calendar like the iPhone's „Kalender hinzufügen“ / ⓘ: name, color, and for an existing one „Kalender löschen“
+ *  (asks first; its events go with it; the last calendar stays). Twin of the Ubuntu sidebar's calendar menu. */
+@Composable
+private fun CalendarEditor(store: Store, calendar: CalendarInfo, onClose: () -> Unit) {
+    val colors = palette()
+    val isNew = calendar.id.isEmpty()
+    var name by remember(calendar) { mutableStateOf(calendar.name) }
+    var color by remember(calendar) { mutableStateOf(calendar.color) }
+    var confirm by remember { mutableStateOf(false) }
+    val card = if (colors.dark) Color(0xFF2C2C2E) else Color.White
+    Box {
+        Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
+            .background(if (colors.dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)).padding(vertical = 14.dp)) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(tr("Abbrechen"), style = style(17f, 400, colors.red), modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(10.dp))
+                BasicText(if (isNew) tr("Neuer Kalender") else tr("Kalender bearbeiten"),
+                    style = style(17f, 600, colors.label).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                    maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
+                val ok = name.isNotBlank()
+                BasicText(tr("Fertig"), style = style(17f, 600, if (ok) colors.red else colors.secondary), modifier = Modifier.clip(CircleShape)
+                    .clickable(enabled = ok) {
+                        if (isNew) store.addCalendar(name, color) else store.updateCalendar(calendar.id, name, color)
+                        onClose()
+                    }.padding(10.dp))
+            }
+            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
+                androidx.compose.foundation.text.BasicTextField(name, { name = it }, singleLine = true, textStyle = style(17f, 400, colors.label),
+                    cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.red),
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp)
+                        .semantics { contentDescription = tr("Name des Kalenders") },
+                    decorationBox = { inner -> Box { if (name.isEmpty()) BasicText(tr("Name"), style = style(17f, 400, colors.secondary)); inner() } })
+            }
+            BasicText(tr("FARBE"), style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, top = 12.dp, bottom = 6.dp))
+            Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
+                CALENDAR_COLORS.forEachIndexed { i, (key, label) ->
+                    Row(Modifier.fillMaxWidth().clickable { color = key }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.size(20.dp).clip(CircleShape).background(colors.system(key)))
+                        BasicText(label, style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 14.dp).weight(1f))
+                        if (color == key) BasicText("✓", style = style(17f, 600, colors.red))
+                    }
+                    if (i < CALENDAR_COLORS.lastIndex) Box(Modifier.padding(start = 50.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
+                }
+            }
+            if (!isNew && store.calendars.size > 1) BasicText(tr("Kalender löschen"), style = style(17f, 400, colors.red),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(card)
+                    .clickable { confirm = true }.padding(horizontal = 16.dp, vertical = 12.dp))
+        }
+        if (confirm) ActionSheet(listOf(tr("Kalender löschen") to true), onCancel = { confirm = false }) {
+            store.deleteCalendar(calendar.id); confirm = false; onClose()
+        }
+    }
+}
+
+/** Apple's calendar colors in its order. */
+private val CALENDAR_COLORS get() = listOf("red" to tr("Rot"), "orange" to tr("Orange"), "yellow" to tr("Gelb"), "green" to tr("Grün"),
+    "blue" to tr("Blau"), "purple" to tr("Lila"), "brown" to tr("Braun"))

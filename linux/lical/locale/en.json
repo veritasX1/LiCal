@@ -200,5 +200,16 @@
  "Buß- und Bettag": "Day of Repentance and Prayer",
  "1. Weihnachtstag": "Christmas Day",
  "2. Weihnachtstag": "Boxing Day",
- "Reformationstag": "Reformation Day"
+ "Reformationstag": "Reformation Day",
+ "Kalender hinzufügen": "Add Calendar",
+ "Kalender bearbeiten": "Edit Calendar",
+ "FARBE": "COLOR",
+ "Kalender löschen": "Delete Calendar",
+ "Rot": "Red",
+ "Orange": "Orange",
+ "Gelb": "Yellow",
+ "Grün": "Green",
+ "Blau": "Blue",
+ "Lila": "Purple",
+ "Braun": "Brown"
 }

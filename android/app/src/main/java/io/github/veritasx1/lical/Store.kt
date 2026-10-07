@@ -145,6 +145,29 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     fun event(id: String): Event? =
         if (id.startsWith(DEVICE)) id.removePrefix(DEVICE).toLongOrNull()?.let { device?.event(it) } else events.firstOrNull { it.id == id }
 
+    // ---- own calendars (Olaf 07.10.: „Kalender hinzufügen“ like Apple – name, color, not shared; twin of store.py) ----
+
+    fun addCalendar(name: String, color: String): CalendarInfo {
+        val calendar = CalendarInfo(java.util.UUID.randomUUID().toString().replace("-", ""), name.trim(), color)
+        calendars = (calendars + calendar).toMutableList()
+        save()
+        return calendar
+    }
+
+    fun updateCalendar(id: String, name: String, color: String) {
+        calendars = calendars.map { if (it.id == id) it.copy(name = name.trim(), color = color) else it }.toMutableList()
+        save()
+    }
+
+    /** The calendar and its events (the sheet asks first). The last one stays. */
+    fun deleteCalendar(id: String): Boolean {
+        if (calendars.size <= 1 || calendars.none { it.id == id }) return false
+        calendars = calendars.filter { it.id != id }.toMutableList()
+        events = events.filter { it.calendar != id }.toMutableList()
+        save()
+        return true
+    }
+
     fun setVisible(id: String, visible: Boolean) {
         if (id == Holidays.CALENDAR) {
             setHolidays(holidays.copy(visible = visible, chosen = true))
