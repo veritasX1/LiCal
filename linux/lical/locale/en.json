@@ -248,5 +248,18 @@
  "Kalenderdateien aus LiMail oder anderen Apps öffnen sich in LiCal und können übernommen werden.": "Calendar files from LiMail or other apps open in LiCal and can be added.",
  "Datenschutz": "Privacy",
  "Wo deine Daten liegen": "Where Your Data Is",
- "Alle Termine liegen auf diesem Gerät. Ohne deine Zustimmung gibt LiCal nichts weiter.": "All events are stored on this device. LiCal shares nothing without your consent."
+ "Alle Termine liegen auf diesem Gerät. Ohne deine Zustimmung gibt LiCal nichts weiter.": "All events are stored on this device. LiCal shares nothing without your consent.",
+ "Strg+N legt schnell einen Termin an. Strg+1 bis Strg+4 wechseln zu Tag, Woche, Monat und Jahr. Strg+T springt zu heute, Strg+Umschalt+T zu einem Datum. Strg+F sucht, Strg+E öffnet das Infofenster des gewählten Termins. Mit den Pfeiltasten blätterst du bzw. bewegst einen gewählten Termin, Tab wählt den nächsten Termin, Entf löscht ihn und die Eingabetaste öffnet ihn. Strg+P druckt, Strg+Komma öffnet die Einstellungen.": "Ctrl+N quickly adds an event. Ctrl+1 to Ctrl+4 switch to day, week, month and year. Ctrl+T jumps to today, Ctrl+Shift+T to a date. Ctrl+F searches, Ctrl+E opens the info window of the selected event. The arrow keys move through the calendar or move a selected event, Tab selects the next event, Delete deletes it and Return opens it. Ctrl+P prints, Ctrl+Comma opens the settings.",
+ "Mit dem Plus legst du einen Termin an. Gib Titel, Zeit und Kalender an. Ort, Notiz, Wiederholung und Hinweis sind freiwillig.": "Use the plus to add an event. Enter a title, time and calendar. Location, note, repeat and alert are optional.",
+ "Ein Termin kann sich täglich, wöchentlich, alle 2 Wochen, monatlich oder jährlich wiederholen.": "An event can repeat daily, weekly, every 2 weeks, monthly or yearly.",
+ "Hinweise": "Alerts",
+ "Wähle beim Termin, wann LiCal dich hinweisen soll, zum Beispiel 15 Minuten vorher. LiCal zeigt dann eine Mitteilung.": "Choose when LiCal should alert you, for example 15 minutes before. LiCal then shows a notification.",
+ "Hinweise bei geschlossenem LiCal": "Alerts While LiCal Is Closed",
+ "Hinweise erscheinen auch, wenn LiCal geschlossen ist. Dafür sorgt ein kleiner Hintergrunddienst, den die Installation einrichtet.": "Alerts appear even when LiCal is closed. A small background service set up during installation takes care of this.",
+ "Schalte in den Einstellungen „Zeitzonen-Unterstützung“ ein (ab Werk aus). Danach kann ein Termin eine eigene Zeitzone haben, etwa für eine Reise, und LiCal rechnet sie in deine Ortszeit um.": "Turn on “Time Zone Support” in the settings (off by default). An event can then have its own time zone, for a trip for example, and LiCal converts it to your local time.",
+ "Termin per QR-Code empfangen": "Receive an Event by QR Code",
+ "Mit dem Scanner in LiCal liest du den QR-Code eines Termins von einem anderen Gerät ein. Die Kamera wird nur dafür und erst nach deiner Erlaubnis verwendet.": "With the scanner in LiCal you read an event’s QR code from another device. The camera is used only for this and only after your permission.",
+ "Kalender anderer Apps": "Calendars from Other Apps",
+ "LiCal kann die Kalender des Geräts anzeigen, zum Beispiel aus Google oder DAVx⁵. Dafür fragt LiCal einmal um Erlaubnis. Diese Kalender gleicht deren App ab, nicht LiCal.": "LiCal can show the device’s calendars, for example from Google or DAVx⁵. LiCal asks for permission once. These calendars are synced by their own app, not by LiCal.",
+ "Deine LiCal-Termine liegen auf diesem Gerät. Ohne deine Zustimmung gibt LiCal nichts weiter. Kalender anderer Apps gleicht deren App ab.": "Your LiCal events are stored on this device. LiCal shares nothing without your consent. Calendars from other apps are synced by their own app."
 }
