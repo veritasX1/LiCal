@@ -441,12 +441,14 @@ def ask_series_change(window, title, on_choice):
 
 
 def store_series_change(store, series, occurrence_start, edited, choice):
-    """Writes the answer of ask_series_change: the occurrence on its own, or the series split at it."""
+    """Writes the answer of ask_series_change: the occurrence on its own, or the series split at it. Returns the id of the
+    event that now holds the changed occurrence (None when cancelled)."""
     if choice == "cancel":
-        return
+        return None
     new_id = uuid.uuid4().hex
     head, tail = (editing.detach_occurrence if choice == "one" else editing.split_series)(series, occurrence_start, edited, new_id)
     store.put(head)
     if tail is not None:
         store.put(tail)
+    return new_id if tail is not None else head["id"]
 

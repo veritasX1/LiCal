@@ -665,14 +665,21 @@ class CalendarWindow(Adw.ApplicationWindow):
         start = rules.parse(own["start"])
         moved = editing.set_start({k: v for k, v in own.items() if k != "key"},
                                   (start + timedelta(minutes=minutes, days=days)) if not item.get("allDay") else start + timedelta(days=days or (minutes // 15) * 7))
-        if series.get("rrule"):  # only this one or all after it – asked like the Mac (card cf07ab69, 4)
-            self.series_dialog = ask_series_change(self, series.get("title", ""), lambda choice: store_series_change(self.store, series, own["start"], moved, choice))
+        if series.get("rrule"):  # only this one or all after it – asked like the Mac (card cf07ab69, 4); the selection follows (Michelle)
+            def answered(choice):
+                event_id = store_series_change(self.store, series, own["start"], moved, choice)
+                if event_id:
+                    self.select_moved(view, event_id, moved)
+            self.series_dialog = ask_series_change(self, series.get("title", ""), answered)
             return
         self.store.put({**moved, "id": series["id"]})
-        # The selection follows the event (its key holds the start in its own zone; the view shows local times).
+        self.select_moved(view, item["id"], moved)
+
+    def select_moved(self, view, event_id, moved):
+        """The selection follows the event (its key holds the start in its own zone; the view shows local times)."""
         first = rules.parse(moved["start"])
         day = first.date() if isinstance(first, datetime) else first
-        key = f"{item['id']}@{moved['start']}"
+        key = f"{event_id}@{moved['start']}"
         shown = next((other for other in self.store.occurrences(day - timedelta(days=1), day + timedelta(days=2)) if other["key"] == key), None)
         new_item = shown or dict(moved, key=key)
         view.selected_key, view.selected_item = new_item["key"], new_item
