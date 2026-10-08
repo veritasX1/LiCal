@@ -66,9 +66,11 @@ fun style(size: Float, weight: Int = 400, color: Color = Color.Unspecified, tabu
     TextStyle(fontFamily = Inter, fontSize = size.sp, fontWeight = FontWeight(weight), color = color,
         fontFeatureSettings = if (tabular) "tnum" else null, letterSpacing = if (size >= 28) (-0.6).sp else 0.sp)
 
-val MONTHS = listOf(tr("Januar"), tr("Februar"), tr("März"), tr("April"), tr("Mai"), tr("Juni"), tr("Juli"), tr("August"), tr("September"), tr("Oktober"), tr("November"), tr("Dezember"))
-val WEEKDAY_LETTERS = tr("M D M D F S S").split(" ")
-val WEEKDAYS_LONG = listOf(tr("Montag"), tr("Dienstag"), tr("Mittwoch"), tr("Donnerstag"), tr("Freitag"), tr("Samstag"), tr("Sonntag"))
+// Getters, not values: a top-level val is filled once when the class loads – before the app language is known,
+// so EN/FR kept „Oktober“ and „M D M D F S S“ (Michelle 3e568fce).
+val MONTHS get() = listOf(tr("Januar"), tr("Februar"), tr("März"), tr("April"), tr("Mai"), tr("Juni"), tr("Juli"), tr("August"), tr("September"), tr("Oktober"), tr("November"), tr("Dezember"))
+val WEEKDAY_LETTERS get() = tr("M D M D F S S").split(" ")
+val WEEKDAYS_LONG get() = listOf(tr("Montag"), tr("Dienstag"), tr("Mittwoch"), tr("Donnerstag"), tr("Freitag"), tr("Samstag"), tr("Sonntag"))
 
 /** Dates as each language writes them – the same as Ubuntu's theme.date_text: „Montag, 5. Oktober 2026“,
  *  „Monday, October 5, 2026“, „lundi 5 octobre 2026“. Never glue „{day}. {month}“ together elsewhere. */
