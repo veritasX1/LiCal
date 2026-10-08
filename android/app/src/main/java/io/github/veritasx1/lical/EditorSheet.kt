@@ -464,6 +464,15 @@ fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, mess
     // under the gesture bar (Michelle 288c354d). The window dims the screen itself.
     androidx.compose.ui.window.Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        // The dialog window starts below the status bar but is as tall as the screen, so its foot lay ~126 px below the
+        // screen's edge (Michelle 288c354d). Laid out over the whole screen from the top, the insets below are true.
+        val dialogView = androidx.compose.ui.platform.LocalView.current
+        androidx.compose.runtime.SideEffect {
+            (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.apply {
+                setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+                addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
+            }
+        }
         Box(Modifier.fillMaxSize().clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
             // Bottom: the larger of navigation bar and gesture zone – with the gesture hint hidden the bar reports 0 px,
             // the gesture zone still 80 px (Michelle 288c354d), as LiMail's drafts sheet does
@@ -484,7 +493,7 @@ fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, mess
                     }
                 }
                 Spacer(Modifier.height(8.dp))
-                BasicText(tr("Abbrechen"), style = style(19f, 600, colors.system("blue")).copy(textAlign = TextAlign.Center),
+                BasicText(tr("Abbrechen"), style = style(19f, 600, colors.red).copy(textAlign = TextAlign.Center),   // LiCal's accent, bold like the iOS calendar
                     modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card).clickable(onClick = onCancel).padding(vertical = 17.dp))
             }
         }
