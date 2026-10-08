@@ -3,6 +3,7 @@ start and end, repeat, calendar, note – every change applies at once (no save 
 Dates are typed as 4.10.2026, times as 9:30 (also 930 or 9); arrow keys step a day or 15 minutes."""
 
 import re
+import uuid
 from datetime import date, datetime, timedelta
 
 import gi
@@ -82,6 +83,7 @@ class Inspector(Gtk.Popover):
         self.occurrence_start = occurrence["start"]
         # What the inspector shows and edits: this occurrence (its own dates), the series' other fields.
         self.event = {key: value for key, value in occurrence.items() if key != "key"}
+        self.original = dict(self.event)
         self.updating = False
         self.save_timer = None
 
@@ -169,7 +171,8 @@ class Inspector(Gtk.Popover):
         for side in ("start", "end", "top", "bottom"):
             getattr(box, f"set_margin_{side}")(12 if side in ("start", "end") else 10)
         self.set_child(box)
-        self.connect("closed", lambda _p: self.flush())
+        self.pending = False
+        self.connect("closed", lambda _p: self.closed())
         # GTK closes a popover when a drop-down in it is shown for the very first time; so the second
         # alert row and the zone row are shown while the inspector opens and hidden right after.
         self.first_shown = False
@@ -277,8 +280,9 @@ class Inspector(Gtk.Popover):
             GLib.source_remove(self.save_timer)
             self.save_timer = None
         if self.series.get("rrule"):
-            stored = editing.apply_to_series(self.series, self.occurrence_start, self.event)
-            self.occurrence_start = self.event["start"]
+            # A repeating event: changes wait until the inspector closes, then „nur diesen / alle zukünftigen“ is asked.
+            self.pending = True
+            return False
         else:
             stored = {key: value for key, value in self.event.items() if key != "key"}
             stored["id"] = self.series["id"]
@@ -294,6 +298,27 @@ class Inspector(Gtk.Popover):
             self.series = stored
             self.store.put(stored)
         return False
+
+    def closed(self):
+        self.flush()
+        if not self.pending:
+            return
+        self.pending = False
+        edited = self.clean({key: value for key, value in self.event.items() if key != "key"})
+        if edited == self.clean(dict(self.original)):
+            return
+        series, start = self.series, self.occurrence_start
+        self.window.series_dialog = ask_series_change(self.window, edited.get("title", ""),
+                                                      lambda choice: store_series_change(self.store, series, start, edited, choice))
+
+    @staticmethod
+    def clean(event):
+        for key in ("deputy", "absence", "tz"):
+            if not event.get(key):
+                event.pop(key, None)
+        for key in ("zoneStart", "zoneEnd", "key"):
+            event.pop(key, None)
+        return event
 
     def set_all_day(self, on):
         if not self.updating:
@@ -345,6 +370,8 @@ class Inspector(Gtk.Popover):
             series.pop("rrule", None)
         self.series = series
         self.occurrence_start = series["start"]
+        self.original = dict(self.event)
+        self.pending = False
         self.store.put(series)
 
     def set_absence(self, index):
@@ -396,3 +423,30 @@ def ask_delete(window, title, on_choice):
     dialog.connect("response", lambda _d, response: on_choice(response))
     dialog.present(window)
     return dialog
+
+
+def ask_series_change(window, title, on_choice):
+    """A changed occurrence of a repeating event (card cf07ab69, 4; like the Mac): only this one, or this and all after it.
+    on_choice gets "one", "future" or "cancel" (the change is undone)."""
+    dialog = Adw.AlertDialog(heading=_("Wiederholter Termin"),
+                             body=_("„{title}“ wiederholt sich. Soll die Änderung nur für diesen Termin oder für alle zukünftigen gelten?", title=title))
+    dialog.add_response("cancel", _("Abbrechen"))
+    dialog.add_response("one", _("Nur diesen Termin"))
+    dialog.add_response("future", _("Alle zukünftigen"))
+    dialog.set_default_response("future")
+    dialog.set_close_response("cancel")
+    dialog.connect("response", lambda _d, response: on_choice(response))
+    dialog.present(window)
+    return dialog
+
+
+def store_series_change(store, series, occurrence_start, edited, choice):
+    """Writes the answer of ask_series_change: the occurrence on its own, or the series split at it."""
+    if choice == "cancel":
+        return
+    new_id = uuid.uuid4().hex
+    head, tail = (editing.detach_occurrence if choice == "one" else editing.split_series)(series, occurrence_start, edited, new_id)
+    store.put(head)
+    if tail is not None:
+        store.put(tail)
+

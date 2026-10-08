@@ -43,6 +43,14 @@ class EditingTest {
                     Store.eventFrom(case.getJSONObject("series")), case.getString("occurrence"), Store.eventFrom(case.getJSONObject("edited")))))
                 "skip" -> assertEquals(label, canonical(case.getJSONObject("result")),
                     json(Editing.skipOccurrence(Store.eventFrom(case.getJSONObject("series")), case.getString("occurrence"))))
+                "split", "detach" -> {
+                    val series = Store.eventFrom(case.getJSONObject("series"))
+                    val edited = Store.eventFrom(case.getJSONObject("edited"))
+                    val (head, tail) = if (case.getString("kind") == "split") Editing.splitSeries(series, case.getString("occurrence"), edited, "neu")
+                        else Editing.detachOccurrence(series, case.getString("occurrence"), edited, "neu")
+                    assertEquals(label, canonical(case.getJSONObject("head")), json(head))
+                    if (case.isNull("tail")) assertEquals(label, null, tail) else assertEquals(label, canonical(case.getJSONObject("tail")), json(tail!!))
+                }
                 "absence" -> assertEquals(label, canonical(case.getJSONObject("result")), json(Editing.setAbsence(
                     Store.eventFrom(case.getJSONObject("event")), if (case.isNull("absence")) null else case.getString("absence"))))
                 "deputy" -> assertEquals(label, canonical(case.getJSONObject("result")),

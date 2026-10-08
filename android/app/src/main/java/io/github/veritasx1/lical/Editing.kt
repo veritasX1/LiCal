@@ -112,4 +112,28 @@ object Editing {
     /** "Nur diesen Termin löschen": the day goes into the series' exceptions. */
     fun skipOccurrence(series: Event, occurrenceStart: String) =
         series.copy(exdates = (series.exdates + occurrenceStart.take(10)).toSortedSet().toList())
+
+    /** „Nur diesen Termin“ (card cf07ab69, 4): the edited occurrence becomes an event of its own, without repetition;
+     *  the series skips that day. Twin of editing.detach_occurrence. */
+    fun detachOccurrence(series: Event, occurrenceStart: String, edited: Event, newId: String): Pair<Event, Event> =
+        skipOccurrence(series, occurrenceStart) to edited.copy(id = newId, rrule = null, exdates = emptyList())
+
+    /** „Alle zukünftigen Termine“: the series ends the day before this occurrence, a new series with the edits starts at
+     *  it (its exceptions from that day on go with it; a COUNT is shared out). From the first occurrence on it is simply
+     *  the whole series (second is null). Twin of editing.split_series. */
+    fun splitSeries(series: Event, occurrenceStart: String, edited: Event, newId: String): Pair<Event, Event?> {
+        val day = occurrenceStart.take(10)
+        if (day <= series.start.take(10)) return applyToSeries(series, occurrenceStart, edited) to null
+        val parts = series.rrule!!.split(";").filter { it.isNotEmpty() }
+        val count = parts.firstOrNull { it.startsWith("COUNT=") }?.drop(6)?.toInt()
+        val last = java.time.LocalDate.parse(day).minusDays(1)
+        val headRule = (parts.filterNot { it.startsWith("COUNT=") || it.startsWith("UNTIL=") } +
+            "UNTIL=%04d%02d%02d".format(last.year, last.monthValue, last.dayOfMonth)).joinToString(";")
+        val tailParts = if (count == null) parts else {
+            val done = Rules.occurrences(listOf(series.copy(exdates = emptyList())), java.time.LocalDate.parse(series.start.take(10)), java.time.LocalDate.parse(day)).size
+            parts.map { if (it.startsWith("COUNT=")) "COUNT=${maxOf(1, count - done)}" else it }
+        }
+        return series.copy(rrule = headRule, exdates = series.exdates.filter { it < day }) to
+            edited.copy(id = newId, rrule = tailParts.joinToString(";"), exdates = series.exdates.filter { it >= day })
+    }
 }

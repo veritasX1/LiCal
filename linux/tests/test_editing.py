@@ -46,6 +46,15 @@ def build():
     for event in ({**ALLDAY, "absence": "urlaub", "deputy": "Jens"}, {**ALLDAY, "absence": "homeoffice"}, ALLDAY):
         cases.append({"kind": "absence_text", "event": event, "result": editing.absence_text(event)})
     cases.append({"kind": "skip", "series": SERIES, "occurrence": "2026-10-12T09:00", "result": editing.skip_occurrence(SERIES, "2026-10-12T09:00")})
+    # „Nur diesen Termin“ / „Alle zukünftigen“ (card cf07ab69, 4).
+    counted = {**SERIES, "rrule": "FREQ=WEEKLY;BYDAY=MO;COUNT=6", "exdates": []}
+    for series, occurrence, change in ((SERIES, "2026-10-12T09:00", edited), (SERIES, "2026-10-26T09:00", {**edited, "start": "2026-10-26T11:00", "end": "2026-10-26T12:00"}),
+                                       (counted, "2026-10-19T09:00", {**counted, "title": "Neu", "start": "2026-10-19T09:00", "end": "2026-10-19T10:00"}),
+                                       (SERIES, "2026-10-05T09:00", {**edited, "start": "2026-10-05T09:30", "end": "2026-10-05T10:45"})):
+        head, tail = editing.split_series(series, occurrence, change, "neu")
+        cases.append({"kind": "split", "series": series, "occurrence": occurrence, "edited": change, "head": head, "tail": tail})
+    head, single = editing.detach_occurrence(SERIES, "2026-10-12T09:00", edited, "neu")
+    cases.append({"kind": "detach", "series": SERIES, "occurrence": "2026-10-12T09:00", "edited": edited, "head": head, "tail": single})
     return cases
 
 
@@ -63,6 +72,14 @@ def check_known():
     moved = editing.apply_to_series(SERIES, "2026-10-12T09:00", {**SERIES, "title": "Neu", "start": "2026-10-12T09:30", "end": "2026-10-12T10:45"})
     assert (moved["start"], moved["end"], moved["title"], moved["rrule"]) == ("2026-10-05T09:30", "2026-10-05T10:45", "Neu", "FREQ=WEEKLY;BYDAY=MO")
     assert editing.skip_occurrence(SERIES, "2026-10-12T09:00")["exdates"] == ["2026-10-12", "2026-10-19"]
+    # One occurrence on its own, or this and all after it.
+    series, single = editing.detach_occurrence(SERIES, "2026-10-12T09:00", {**SERIES, "title": "Neu"}, "n")
+    assert "2026-10-12" in series["exdates"] and "rrule" not in single and single["title"] == "Neu" and single["id"] == "n"
+    head, tail = editing.split_series(SERIES, "2026-10-12T09:00", {**SERIES, "title": "Neu", "start": "2026-10-12T09:00", "end": "2026-10-12T10:00"}, "n")
+    assert head["rrule"].endswith("UNTIL=20261011") and tail["start"] == "2026-10-12T09:00" and tail["exdates"] == ["2026-10-19"]
+    head, tail = editing.split_series({**SERIES, "rrule": "FREQ=WEEKLY;BYDAY=MO;COUNT=6"}, "2026-10-19T09:00", SERIES | {"start": "2026-10-19T09:00"}, "n")
+    assert "COUNT" not in head["rrule"] and tail["rrule"].endswith("COUNT=4")
+    assert editing.split_series(SERIES, "2026-10-05T09:00", SERIES, "n")[1] is None   # from the first one: the whole series
     # Absences: all-day, the kind's name as title when the title says nothing, a deputy, 1–4 weeks.
     away = editing.set_absence({**TIMED, "title": "Neuer Termin"}, "urlaub")
     assert (away["allDay"], away["title"], away["absence"], away["start"], away["end"]) == (True, "Urlaub", "urlaub", "2026-10-07", "2026-10-08")

@@ -3,6 +3,7 @@ written by tests/test_editing.py). They only change event dicts; the screens cal
 
 from datetime import date, datetime, timedelta
 
+from . import rules
 from .rules import as_datetime, parse, stamp
 from .i18n import _
 
@@ -179,3 +180,39 @@ def skip_occurrence(series, occurrence_start):
     day = occurrence_start[:10]
     result["exdates"] = sorted(set(series.get("exdates") or []) | {day})
     return result
+
+
+def detach_occurrence(series, occurrence_start, edited, new_id):
+    """„Nur diesen Termin“ (card cf07ab69, 4): the edited occurrence becomes an event of its own, without repetition;
+    the series skips that day. Returns (series, single)."""
+    single = {key: value for key, value in edited.items() if key not in ("rrule", "exdates")}
+    single["id"] = new_id
+    return skip_occurrence(series, occurrence_start), single
+
+
+def split_series(series, occurrence_start, edited, new_id):
+    """„Alle zukünftigen Termine“: the series ends the day before this occurrence, a new series with the edits starts at
+    it (its exceptions from that day on go with it; a COUNT is shared out). From the first occurrence on it is simply the
+    whole series: (apply_to_series(…), None). Returns (head, tail)."""
+    day = occurrence_start[:10]
+    if day <= series["start"][:10]:
+        return apply_to_series(series, occurrence_start, edited), None
+    parts = [part for part in series["rrule"].split(";") if part]
+    count = next((int(part[6:]) for part in parts if part.startswith("COUNT=")), None)
+    last = date.fromisoformat(day) - timedelta(days=1)
+    head_rule = ";".join([part for part in parts if not part.startswith(("COUNT=", "UNTIL="))] + [f"UNTIL={last:%Y%m%d}"])
+    tail_parts = parts
+    if count is not None:
+        bare = {**series, "exdates": []}
+        done = len(rules.occurrences([bare], date.fromisoformat(series["start"][:10]), date.fromisoformat(day)))
+        tail_parts = [f"COUNT={max(1, count - done)}" if part.startswith("COUNT=") else part for part in parts]
+    exdates = series.get("exdates") or []
+    head = {**series, "rrule": head_rule}
+    tail = {**{key: value for key, value in edited.items() if key != "exdates"}, "id": new_id, "rrule": ";".join(tail_parts)}
+    head.pop("exdates", None)
+    if [d for d in exdates if d < day]:
+        head["exdates"] = [d for d in exdates if d < day]
+    if [d for d in exdates if d >= day]:
+        tail["exdates"] = [d for d in exdates if d >= day]
+    return head, tail
+

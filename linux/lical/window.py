@@ -13,7 +13,7 @@ import uuid
 from datetime import datetime
 
 from . import editing, quick, rules, theme
-from .inspector import Inspector, ask_delete
+from .inspector import Inspector, ask_delete, ask_series_change, store_series_change
 from .day_details import DayDetails
 from .month_view import MonthView
 from .sidebar import Sidebar
@@ -635,7 +635,7 @@ class CalendarWindow(Adw.ApplicationWindow):
 
     def move_event(self, item, start=None, end=None, days=0):
         """A dragged event: new start/end (timeline) or some days later/earlier (month). A repeating
-        one moves as a series (like the inspector)."""
+        one asks first: only this one or all after it."""
         series = next((event for event in self.store.events if event["id"] == item["id"]), None)
         if series is None:
             return
@@ -647,8 +647,10 @@ class CalendarWindow(Adw.ApplicationWindow):
         if start is not None:
             moved = editing.set_start(moved, rules.to_event_zone(series, start))
             moved = editing.set_end(moved, rules.to_event_zone(series, end))
-        stored = editing.apply_to_series(series, own["start"], moved) if series.get("rrule") else {**moved, "id": series["id"]}
-        self.store.put(stored)
+        if series.get("rrule"):  # only this one or all after it – asked like the Mac (card cf07ab69, 4)
+            self.series_dialog = ask_series_change(self, series.get("title", ""), lambda choice: store_series_change(self.store, series, own["start"], moved, choice))
+            return
+        self.store.put({**moved, "id": series["id"]})
 
     def move_selected(self, minutes=0, days=0):
         """Ctrl+Alt+arrows: 15 minutes or a day (in the month a week), like the Mac."""
@@ -663,8 +665,10 @@ class CalendarWindow(Adw.ApplicationWindow):
         start = rules.parse(own["start"])
         moved = editing.set_start({k: v for k, v in own.items() if k != "key"},
                                   (start + timedelta(minutes=minutes, days=days)) if not item.get("allDay") else start + timedelta(days=days or (minutes // 15) * 7))
-        stored = editing.apply_to_series(series, own["start"], moved) if series.get("rrule") else {**moved, "id": series["id"]}
-        self.store.put(stored)
+        if series.get("rrule"):  # only this one or all after it – asked like the Mac (card cf07ab69, 4)
+            self.series_dialog = ask_series_change(self, series.get("title", ""), lambda choice: store_series_change(self.store, series, own["start"], moved, choice))
+            return
+        self.store.put({**moved, "id": series["id"]})
         # The selection follows the event (its key holds the start in its own zone; the view shows local times).
         first = rules.parse(moved["start"])
         day = first.date() if isinstance(first, datetime) else first

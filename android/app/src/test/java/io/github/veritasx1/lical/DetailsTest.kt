@@ -109,4 +109,27 @@ class DetailsTest {
         compose.waitForIdle()
         if (out != null) captureScreenRoboImage("$out/unlesbar-hinweis.png")
     }
+
+    /** Card cf07ab69 (4): a changed occurrence of a series asks at ✓ – „Nur diesen Termin“ makes it an event of its own. */
+    @Test
+    fun seriesAsksOnlyThisOrFuture() {
+        val day = LocalDate.of(2026, 10, 12)
+        val store = Store(null).apply {
+            events.add(Event(id = "s", calendar = "arbeit", title = "Jour fixe", allDay = false, start = "2026-10-05T09:00", end = "2026-10-05T10:00", rrule = "FREQ=WEEKLY"))
+        }
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
+        compose.onNodeWithText("Jour fixe").performClick()
+        compose.onNodeWithText("Bearbeiten").performClick()
+        compose.onNodeWithContentDescription("Titel").performTextReplacement("Jour fixe extra")
+        compose.onNodeWithContentDescription("Sichern").performClick()
+        compose.waitForIdle()
+        if (out != null) captureScreenRoboImage("$out/serie-frage.png")
+        compose.onNodeWithText("Dies ist ein wiederholter Termin.").assertExists()
+        compose.onNodeWithText("Nur diesen Termin sichern").performClick()
+        compose.waitForIdle()
+        val single = store.events.single { it.id != "s" }
+        assertEquals("Jour fixe extra", single.title)
+        assertEquals(null, single.rrule)
+        assertEquals(listOf("2026-10-12"), store.events.single { it.id == "s" }.exdates)
+    }
 }

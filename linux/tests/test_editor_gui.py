@@ -128,10 +128,43 @@ class Test(app_module.Application):
         keys = [item["key"] for item in store.occurrences(day, day + timedelta(days=15))]
         assert len(keys) == 2 and not any(next_week in key for key in keys), keys
 
+        # A later occurrence changed (card cf07ab69, 4): asked when the inspector closes – only this one, then all future ones.
+        third = next(item for item in store.occurrences(day + timedelta(days=14), day + timedelta(days=15)) if item["id"] == store.events[0]["id"])
+        window.go_to(day + timedelta(days=14))
+        settle(0.4)
+        window.open_inspector(window.current_view(), third)
+        settle(0.3)
+        window.inspector.title.set_text("Nur dieses Mal")
+        settle(0.6)
+        assert store.events[0]["title"] != "Nur dieses Mal"   # waits for the answer
+        window.inspector.popdown()
+        settle(0.3)
+        if SHOTS:
+            shot(window, "serie-frage.png")
+        window.series_dialog.emit("response", "one")
+        settle(0.2)
+        single = next(event for event in store.events if event.get("title") == "Nur dieses Mal")
+        assert "rrule" not in single and third["start"][:10] in store.events[0]["exdates"], store.events
+        store.delete(single["id"])
+        series_id = store.events[0]["id"]
+        settle(0.3)
+        later = next(item for item in store.occurrences(day + timedelta(days=21), day + timedelta(days=22)) if item["id"] == series_id)
+        window.move_event(later, start=datetime.combine(day + timedelta(days=21), datetime.min.time()).replace(hour=11),
+                          end=datetime.combine(day + timedelta(days=21), datetime.min.time()).replace(hour=12))
+        window.series_dialog.emit("response", "future")
+        settle(0.2)
+        head = next(event for event in store.events if event["id"] == series_id)
+        tail = next(event for event in store.events if event["id"] != series_id)
+        assert "UNTIL=" in head["rrule"] and tail["start"].endswith("T11:00") and tail["rrule"] == "FREQ=WEEKLY", store.events
+        store.delete(tail["id"])
+        store.put({**head, "rrule": "FREQ=WEEKLY", "exdates": [next_week[:10]]})
+        window.go_to(day)
+        settle(0.3)
+
         # Everything is in the file (a new store reads the same).
         again = store_module.Store(path)
         assert again.events == store.events
-        assert oct(path.stat().st_mode & 0o777) == "0o600"
+        assert oct(store_module.sealed_path(path).stat().st_mode & 0o777) == "0o600"
 
         # ＋ on the toolbar in the month view, then the Delete key removes the selected one.
         window.set_mode("month")

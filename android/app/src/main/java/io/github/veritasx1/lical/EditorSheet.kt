@@ -98,10 +98,19 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
     val groupBackground = if (colors.dark) Color(0xFF1C1C1E) else Color.White
     val sheetBackground = if (colors.dark) Color(0xFF000000) else Color(0xFFF2F2F7)
 
-    fun save() {
+    // A changed occurrence of a series: „Nur diesen“ or „Alle zukünftigen“, asked at ✓ (card cf07ab69, 4; like iOS).
+    var confirmSeries by remember(request) { mutableStateOf(false) }
+    val repeating = series?.rrule != null && request.occurrenceStart != null
+
+    fun save(onlyThis: Boolean? = null) {
         if (draft.title.isBlank()) draft = draft.copy(title = tr("Neuer Termin"))
-        val stored = if (series?.rrule != null && request.occurrenceStart != null) Editing.applyToSeries(series, request.occurrenceStart, draft) else draft
-        onClose(store.put(stored))
+        if (!repeating) { onClose(store.put(draft)); return }
+        if (onlyThis == null) { confirmSeries = true; return }
+        val newId = java.util.UUID.randomUUID().toString().replace("-", "")
+        val (head, tail) = if (onlyThis) Editing.detachOccurrence(series!!, request.occurrenceStart!!, draft, newId)
+            else Editing.splitSeries(series!!, request.occurrenceStart!!, draft, newId)
+        val kept = store.put(head)
+        onClose(tail?.let { store.put(it) } ?: kept)
     }
 
     // A new event: the keyboard opens for the title right away (like the iPhone).
@@ -124,7 +133,14 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 BasicText(if (request.isNew) tr("Neu") else if (readOnly) tr("Termin") else tr("Termin bearbeiten"), style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center),
                     modifier = Modifier.weight(1f))
                 if (readOnly) Spacer(Modifier.size(48.dp))
-                else if (canSave) CircleButton(tr("Sichern"), colors.red, Color.White, check = true) { save() }
+                else if (canSave) Box {
+                    CircleButton(tr("Sichern"), colors.red, Color.White, check = true) { save() }
+                    if (confirmSeries) ConfirmBubble(tr("Dies ist ein wiederholter Termin."),
+                        listOf(tr("Nur diesen Termin sichern"), tr("Alle zukünftigen Termine sichern")), onDismiss = { confirmSeries = false }) { index ->
+                        confirmSeries = false
+                        save(onlyThis = index == 0)
+                    }
+                }
                 else CircleButton(tr("Sichern"), if (colors.dark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6), if (colors.dark) Color(0xFF8E8E93) else Color.White,
                     check = true, enabled = false) {}
             }
@@ -226,8 +242,6 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                         }
                     }
                 }
-                if (series?.rrule != null && !request.isNew) BasicText(tr("Änderungen gelten für alle Termine dieser Serie."),
-                    style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 16.dp, top = 6.dp))
                 Spacer(Modifier.height(18.dp))
                 Group(groupBackground, lock) {
                     val calendar = store.calendar(draft.calendar)
