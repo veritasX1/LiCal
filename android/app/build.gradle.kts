@@ -89,6 +89,7 @@ android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/lo
 // Hilfe (card d38290c7): the same texts as Ubuntu, from shared/hilfe.
 val copyHelp by tasks.registering(Sync::class) {
     from(rootProject.file("../shared/hilfe")) { include("hilfe.json") }
+    from(rootProject.file("../shared/lizenzen")) { include("lizenzen.json") }   // Lizenzen (card 86f796be)
     into(layout.buildDirectory.dir("generated/help"))
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/help"))

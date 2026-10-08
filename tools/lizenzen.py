@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Rechtshinweis (Richard/Michelle 08.10., card 29746c85; wie LiMail 91b79ccc): baut shared/lizenzen/lizenzen.json –
 LiCal selbst, was es mitliefert (Inter, QR-Code-Bibliothek) und was es unter Ubuntu vom System nutzt, jeweils mit Lizenz.
-Ubuntu zeigt es im Info-Dialog unter „Rechtliches“.
+Ubuntu zeigt es im Info-Dialog unter „Rechtliches“, Android unter Über LiCal › Lizenzen.
 
     python3 tools/lizenzen.py
 
@@ -19,7 +19,15 @@ LICAL = ROOT / "linux" / "lical"
 # Name, Version, Lizenz (SPDX), Text-Schlüssel ("" = kein Text, Systempaket), Verwendung
 SHIPPED = [
     ("Inter", "4.001", "OFL-1.1", "Inter", "Schrift des App-Symbols (mitgeliefert)"),
-    ("QR Code generator library (Project Nayuki)", "–", "MIT", "qrcodegen", "QR-Codes zum Teilen (mitgeliefert)"),
+    ("QR Code generator library (Project Nayuki)", "", "MIT", "qrcodegen", "QR-Codes zum Teilen (mitgeliefert)"),
+]
+# Android (card 86f796be): what the app ships, shown under Über LiCal › Lizenzen
+ANDROID = [
+    ("Inter", "4.001", "OFL-1.1", "Inter", "Schrift der App"),
+    ("ZXing core", "3.5.3", "Apache-2.0", "Apache-2.0", "QR-Codes zeichnen und lesen"),
+    ("CameraX", "1.4.0", "Apache-2.0", "Apache-2.0", "Kamera für QR-Codes"),
+    ("Android Jetpack (androidx.*, Compose)", "BOM 2024.09.03", "Apache-2.0", "Apache-2.0", "Oberfläche"),
+    ("Kotlin, Guava ListenableFuture", "2.0.21 / 1.0", "Apache-2.0", "Apache-2.0", "Programmiersprache und Hilfsbibliotheken"),
 ]
 UBUNTU = [
     ("GTK 4, libadwaita, GLib, Pango, GdkPixbuf", "Ubuntu", "LGPL-2.1-or-later", "", "Oberfläche (Ubuntu-Pakete, nicht mitgeliefert)"),
@@ -79,6 +87,7 @@ def qrcodegen_text():
 def main():
     texts = {
         "GPL-3": Path("/usr/share/common-licenses/GPL-3").read_text(encoding="utf-8"),
+        "Apache-2.0": Path("/usr/share/common-licenses/Apache-2.0").read_text(encoding="utf-8"),
         "Inter": (LICAL / "fonts" / "Inter-LICENSE.txt").read_text(encoding="utf-8"),
         "qrcodegen": qrcodegen_text(),
     }
@@ -86,12 +95,13 @@ def main():
     entry = lambda e: dict(zip(("name", "version", "license", "text", "use"), e))
     data = {
         "app": {"name": "LiCal", "license": "GPL-3.0-or-later", "text": "GPL-3", "copyright": "© 2026 LiSoftware"},
+        "android": [entry(e) for e in ANDROID],
         "ubuntu": [entry(e) for e in SHIPPED + UBUNTU],
         "texts": texts,
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(data, ensure_ascii=False, indent=1) + "\n", encoding="utf-8")
-    print(f"{OUT.relative_to(ROOT)}: {len(data['ubuntu'])} Einträge, {len(texts)} Lizenztexte, {OUT.stat().st_size // 1024} KB")
+    print(f"{OUT.relative_to(ROOT)}: {len(data['android'])} Android, {len(data['ubuntu'])} Ubuntu, {len(texts)} Lizenztexte, {OUT.stat().st_size // 1024} KB")
 
 
 if __name__ == "__main__":

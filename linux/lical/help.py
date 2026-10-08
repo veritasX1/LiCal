@@ -73,8 +73,8 @@ def show_about(parent, version):
         texts = data["texts"]
         for lib in data["ubuntu"]:
             if lib["text"] and texts.get(lib["text"], "").strip():
-                about.add_legal_section(lib["name"], f"{lib['version']} · {lib['license']}", Gtk.License.CUSTOM, GLib.markup_escape_text(texts[lib["text"]]))
+                about.add_legal_section(lib["name"], " · ".join(part for part in (lib["version"], lib["license"]) if part), Gtk.License.CUSTOM, GLib.markup_escape_text(texts[lib["text"]]))
             else:
-                about.add_legal_section(lib["name"], f"{lib['version']} · {lib['license']}", Gtk.License.UNKNOWN, None)
+                about.add_legal_section(lib["name"], " · ".join(part for part in (lib["version"], lib["license"]) if part), Gtk.License.UNKNOWN, None)
     about.present(parent)
     return about

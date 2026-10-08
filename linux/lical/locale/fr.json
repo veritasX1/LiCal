@@ -267,5 +267,14 @@
  "Version": "Version",
  "Entwickler": "Développeur",
  "Lizenz": "Licence",
- "Website": "Site web"
+ "Website": "Site web",
+ "Lizenzen": "Licences",
+ "Mitgelieferte Bibliotheken": "Bibliothèques incluses",
+ "Die Lizenzliste fehlt.": "La liste des licences est absente.",
+ "LiCal ist freie Software: Sie dürfen es unter den Bedingungen der GNU General Public License, Version 3 oder später, weitergeben und verändern.": "LiCal est un logiciel libre : vous pouvez le redistribuer et le modifier selon les termes de la GNU General Public License, version 3 ou ultérieure.",
+ "Schrift der App": "Police de l’app",
+ "QR-Codes zeichnen und lesen": "Dessin et lecture des codes QR",
+ "Kamera für QR-Codes": "Appareil photo pour les codes QR",
+ "Oberfläche": "Interface",
+ "Programmiersprache und Hilfsbibliotheken": "Langage de programmation et bibliothèques d’aide"
 }

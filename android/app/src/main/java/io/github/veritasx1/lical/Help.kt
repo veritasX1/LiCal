@@ -120,6 +120,8 @@ fun AboutScreen(onClose: () -> Unit) {
     val context = LocalContext.current
     val version = remember { runCatching { context.packageManager.getPackageInfo(context.packageName, 0).versionName }.getOrNull() ?: "" }
     val colors = palette()
+    var licenses by remember { mutableStateOf(false) }
+    if (licenses) LicensesScreen { licenses = false }
     Page(tr("Über LiCal"), tr("Kalender"), onClose) {
         Group(null) {
             listOf(tr("Version") to version, tr("Entwickler") to "LiSoftware", tr("Lizenz") to "GNU GPL 3.0").forEachIndexed { i, (k, v) ->
@@ -139,5 +141,61 @@ fun AboutScreen(onClose: () -> Unit) {
         }
         BasicText(tr("Ein Kalender nach dem Vorbild von Apples Kalender – ohne Konto, ohne Werbung, ohne Datensammlung.") + "\n© 2026 LiSoftware",
             style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp))
+        // Rechtliches like Apple's Einstellungen › Info and LiMail (card 86f796be)
+        Group(null) { NavRow(tr("Lizenzen")) { licenses = true } }
+    }
+}
+
+@Composable
+private fun NavRow(title: String, value: String? = null, onClick: () -> Unit) {
+    val colors = palette()
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp).clickable(role = Role.Button, onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        BasicText(title, style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
+        if (value != null) BasicText(value, style = style(17f, 400, colors.secondary))
+        GlyphIcon(Glyph.Chevron, colors.tertiary, 16.dp, Modifier.padding(start = 6.dp))
+    }
+}
+
+/** Lizenzen (card 86f796be): LiCal's own licence and everything the app ships, each with its full text – from
+ *  shared/lizenzen (tools/lizenzen.py), the same file the Ubuntu about dialog reads. */
+@Composable
+private fun LicensesScreen(onClose: () -> Unit) {
+    val context = LocalContext.current
+    val data = remember { runCatching { JSONObject(context.assets.open("lizenzen.json").use { it.readBytes().decodeToString() }) }.getOrNull() }
+    val colors = palette()
+    var showing by remember { mutableStateOf<Pair<String, String>?>(null) }
+    showing?.let { (name, text) ->
+        Page(name, tr("Lizenzen"), { showing = null }) {
+            BasicText(text, style = style(13f, 400, colors.label), modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp))
+        }
+    }
+    Page(tr("Lizenzen"), tr("Über LiCal"), onClose) {
+        if (data == null) {
+            BasicText(tr("Die Lizenzliste fehlt."), style = style(15f, 400, colors.secondary), modifier = Modifier.padding(16.dp))
+            return@Page
+        }
+        val texts = data.getJSONObject("texts")
+        val app = data.getJSONObject("app")
+        Group(null) { NavRow("LiCal – GPL-3.0", app.optString("copyright")) { showing = "LiCal – GPL-3.0" to texts.optString(app.getString("text")) } }
+        BasicText(tr("LiCal ist freie Software: Sie dürfen es unter den Bedingungen der GNU General Public License, Version 3 oder später, weitergeben und verändern."),
+            style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp))
+        val libs = data.getJSONArray("android")
+        Group(tr("Mitgelieferte Bibliotheken")) {
+            for (i in 0 until libs.length()) {
+                val lib = libs.getJSONObject(i)
+                Row(Modifier.fillMaxWidth().clickable(role = Role.Button) { showing = lib.getString("name") to texts.optString(lib.getString("text")) }
+                    .padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        BasicText(lib.getString("name"), style = style(17f, 400, colors.label))
+                        BasicText(listOf(lib.getString("version"), lib.getString("license")).filter { it.isNotEmpty() }.joinToString(" · "),   // no „– ·“ without a version (40bc456e)
+                            style = style(13f, 400, colors.secondary))
+                        BasicText(tr(lib.getString("use")), style = style(13f, 400, colors.secondary))
+                    }
+                    GlyphIcon(Glyph.Chevron, colors.tertiary, 16.dp, Modifier.padding(start = 6.dp))
+                }
+                if (i < libs.length() - 1) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
+            }
+        }
     }
 }
