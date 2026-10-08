@@ -278,5 +278,7 @@
  "Oberfläche": "Interface",
  "Programmiersprache und Hilfsbibliotheken": "Langage de programmation et bibliothèques d’aide",
  "Gilt nach einem Neustart von LiCal.": "Prend effet après le redémarrage de LiCal.",
- "Bundesland": "Land"
+ "Bundesland": "Land",
+ "Nur bundesweit": "National uniquement",
+ "bundesweit": "national"
 }

@@ -287,7 +287,7 @@ class CalendarWindow(Adw.ApplicationWindow):
         box.append(Gtk.Label(label=item.get("title", ""), xalign=0, wrap=True, css_classes=["lical-inspector-title"]))
         box.append(Gtk.Label(label=theme.date_text(first) + " · " + _("ganztägig"),
                              xalign=0, css_classes=["lical-inspector-label"]))
-        box.append(Gtk.Label(label=_("{value} – {value2} · nur lesen", value=info['name'], value2=state if info.get('state') else 'bundesweit'), xalign=0,
+        box.append(Gtk.Label(label=_("{value} – {value2} · nur lesen", value=info['name'], value2=state if info.get('state') else _("bundesweit")), xalign=0,
                              css_classes=["dim-label", "caption"], margin_top=6))
         popover = Gtk.Popover(child=box, css_classes=["lical-inspector"])
         popover.set_parent(target)

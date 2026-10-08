@@ -23,7 +23,7 @@ def show_preferences(window):
     page.add(time_zones)
     days = Adw.PreferencesGroup(title=_("Feiertage"), description=_("Gesetzliche Feiertage, auf diesem Computer berechnet."))
     keys = [key for key, _name in holidays.STATES]
-    state = Adw.ComboRow(title=_("Bundesland"), model=Gtk.StringList.new([name for _key, name in holidays.STATES]))
+    state = Adw.ComboRow(title=_("Bundesland"), model=Gtk.StringList.new([_(name) for _key, name in holidays.STATES]))  # „Nur bundesweit“ übersetzt, Ländernamen bleiben
     state.set_selected(keys.index(window.store.holidays.get("state", "")) if window.store.holidays.get("state", "") in keys else 0)
     state.connect("notify::selected", lambda row, _p: window.store.set_holidays(state=keys[row.get_selected()]))
     shown = Adw.SwitchRow(title=_("Feiertage zeigen"))

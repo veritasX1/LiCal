@@ -144,7 +144,7 @@
  "Vertretung": "Deputy",
  "Weiter": "Next",
  "Widgets auf den Startbildschirm": "Widgets for the home screen",
- "Wie das System": "Like the system",
+ "Wie das System": "Same as system",
  "Wiederholen": "Repeat",
  "Wiederholen: {repeat_label}": "Repeat: {repeat_label}",
  "Woche": "Week",
@@ -278,5 +278,7 @@
  "Oberfläche": "User interface",
  "Programmiersprache und Hilfsbibliotheken": "Programming language and helper libraries",
  "Gilt nach einem Neustart von LiCal.": "Takes effect after restarting LiCal.",
- "Bundesland": "State"
+ "Bundesland": "State",
+ "Nur bundesweit": "Nationwide only",
+ "bundesweit": "nationwide"
 }
