@@ -21,6 +21,8 @@ from .timeline_view import TimelineView
 from .year_view import YearView
 from .i18n import _
 
+VERSION = "0.1.0"  # as on the phone (android versionName)
+
 MODES = (("day", _("Tag")), ("week", _("Woche")), ("month", _("Monat")), ("year", _("Jahr")))
 
 
@@ -114,11 +116,18 @@ class CalendarWindow(Adw.ApplicationWindow):
         menu = Gio.Menu()
         menu.append(_("Drucken …"), "win.print")
         menu.append(_("Einstellungen …"), "win.preferences")
+        # Hilfe and Über LiCal like LiMail (card d38290c7, LI-GESTALTUNG.md)
+        about = Gio.Menu()
+        about.append(_("Hilfe"), "win.help")
+        about.append(_("Über LiCal"), "win.about")
+        menu.append_section(None, about)
         self.menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Hauptmenü",
                                           valign=Gtk.Align.CENTER, css_classes=["flat"])
         header.pack_end(self.menu_button)
         header.pack_end(self.search_entry)
-        for name, run in (("print", self.show_print), ("preferences", self.show_preferences)):
+        from . import help as help_module
+        for name, run in (("print", self.show_print), ("preferences", self.show_preferences),
+                          ("help", lambda: help_module.show_help(self)), ("about", lambda: help_module.show_about(self, VERSION))):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, run=run: run())
             self.add_action(action)

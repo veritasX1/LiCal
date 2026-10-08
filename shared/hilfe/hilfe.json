@@ -1,0 +1,93 @@
+{
+  "_hinweis": "Hilfe von LiCal für Ubuntu und Android (Karte d38290c7, Vorlage LiMail shared/hilfe). Einträge mit \"nur\": \"ubuntu\" oder \"android\" erscheinen nur dort. Übersetzt wird über die Kataloge der Apps.",
+  "abschnitte": [
+    {
+      "titel": "Erste Schritte",
+      "eintraege": [
+        {
+          "titel": "Was LiCal ist",
+          "text": "LiCal ist ein Kalender nach dem Vorbild von Apples Kalender. Er braucht kein Konto, zeigt keine Werbung und sammelt keine Daten. Deine Termine bleiben auf diesem Gerät."
+        },
+        {
+          "titel": "Kalender hinzufügen",
+          "text": "Lege eigene Kalender an, zum Beispiel „Privat“ und „Arbeit“, und gib jedem einen Namen und eine Farbe. Jeder Termin gehört zu genau einem Kalender."
+        }
+      ]
+    },
+    {
+      "titel": "Ansichten",
+      "eintraege": [
+        {
+          "titel": "Tag, Woche, Monat und Jahr",
+          "text": "Oben wählst du die Ansicht. Mit den Pfeilen blätterst du vor und zurück, „Heute“ springt zum heutigen Tag."
+        },
+        {
+          "titel": "Tastenkürzel",
+          "nur": "ubuntu",
+          "text": "Strg+P druckt die Ansicht, Strg+Komma öffnet die Einstellungen."
+        }
+      ]
+    },
+    {
+      "titel": "Termine",
+      "eintraege": [
+        {
+          "titel": "Termin anlegen",
+          "text": "Mit dem Plus legst du einen Termin an. Gib Titel, Zeit und Kalender an. Ort, Notiz, Wiederholung und Erinnerung sind freiwillig."
+        },
+        {
+          "titel": "Termin ansehen und ändern",
+          "text": "Ein Termin zeigt zuerst seine Details. Von dort kannst du ihn bearbeiten oder löschen."
+        },
+        {
+          "titel": "Wiederholungen",
+          "text": "Ein Termin kann sich täglich, wöchentlich, monatlich oder jährlich wiederholen."
+        }
+      ]
+    },
+    {
+      "titel": "Erinnerungen",
+      "eintraege": [
+        {
+          "titel": "Hinweise vor einem Termin",
+          "text": "Wähle beim Termin, wann LiCal dich erinnern soll, zum Beispiel 15 Minuten vorher. LiCal zeigt dann eine Mitteilung."
+        }
+      ]
+    },
+    {
+      "titel": "Feiertage und Zeitzonen",
+      "eintraege": [
+        {
+          "titel": "Feiertage",
+          "text": "In den Einstellungen wählst du dein Bundesland. LiCal zeigt die Feiertage dann im Kalender."
+        },
+        {
+          "titel": "Zeitzonen",
+          "text": "Termine können eine eigene Zeitzone haben, etwa für eine Reise. LiCal rechnet sie in deine Ortszeit um."
+        }
+      ]
+    },
+    {
+      "titel": "Teilen und Übernehmen",
+      "eintraege": [
+        {
+          "titel": "Termin weitergeben",
+          "text": "Ein Termin lässt sich als Kalenderdatei (.ics) oder als QR-Code weitergeben. LiCal sendet dabei nichts selbst ins Internet."
+        },
+        {
+          "titel": "Termine aus E-Mails",
+          "text": "Kalenderdateien aus LiMail oder anderen Apps öffnen sich in LiCal und können übernommen werden."
+        }
+      ]
+    },
+    {
+      "titel": "Datenschutz",
+      "eintraege": [
+        {
+          "titel": "Wo deine Daten liegen",
+          "text": "Alle Termine liegen auf diesem Gerät. Ohne deine Zustimmung gibt LiCal nichts weiter."
+        }
+      ]
+    }
+  ]
+}
