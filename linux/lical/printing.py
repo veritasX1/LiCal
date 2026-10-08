@@ -148,14 +148,14 @@ def show_print(window):
     header = Adw.HeaderBar()
     page = Adw.PreferencesPage()
     group = Adw.PreferencesGroup()
-    view = Adw.ComboRow(title="Ansicht", model=Gtk.StringList.new(["Monat", "Liste"]))
+    view = Adw.ComboRow(title=_("Ansicht"), model=Gtk.StringList.new([_("Monat"), _("Liste")]))
     view.set_selected(1 if window.mode in ("day", "week") else 0)
     start = window.day.replace(day=1)
     months = [rules.add_months(start, offset) for offset in range(-12, 25)]
-    first = Adw.ComboRow(title="Ab", model=Gtk.StringList.new([f"{theme.MONTHS[m.month - 1]} {m.year}" for m in months]))
+    first = Adw.ComboRow(title=_("Ab"), model=Gtk.StringList.new([f"{theme.MONTHS[m.month - 1]} {m.year}" for m in months]))
     first.set_selected(12)
     count = Adw.SpinRow.new_with_range(1, 12, 1)
-    count.set_title("Monate")
+    count.set_title(_("Monate"))
     notes = Adw.SwitchRow(title=_("Notizen einbeziehen"), subtitle=_("Nur in der Liste"))
     for row in (view, first, count, notes):
         group.add(row)
