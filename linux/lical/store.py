@@ -77,7 +77,7 @@ class Store:
             data, plain = json.loads(self.path.read_text()), True
             if self.key is None:
                 self.problem = _("Der GNOME-Schlüsselbund ist nicht erreichbar. Deine Termine bleiben unverschlüsselt, "
-                                 "und Änderungen werden erst gespeichert, wenn er wieder da ist.")
+                                 "und Änderungen werden nicht gespeichert, bis er wieder erreichbar ist.")
         elif self.key is None:
             self.problem = _("Der GNOME-Schlüsselbund ist nicht erreichbar. LiCal speichert keine Termine ohne Verschlüsselung.")
         if data:

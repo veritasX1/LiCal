@@ -297,6 +297,6 @@
  "Termine geschützt": "Événements protégés",
  "Der Schlüssel deiner Termine ist nicht erreichbar (GNOME-Schlüsselbund gesperrt?). LiCal zeigt deshalb keine Termine und speichert nichts, bis der Schlüsselbund entsperrt ist.": "La clé de vos événements est inaccessible (trousseau GNOME verrouillé ?). LiCal n’affiche donc aucun événement et n’enregistre rien tant que le trousseau n’est pas déverrouillé.",
  "Die Kalenderdatei lässt sich mit diesem Schlüssel nicht öffnen. LiCal lässt sie unverändert und speichert nichts darüber.": "Impossible d’ouvrir le fichier du calendrier avec cette clé. LiCal le laisse intact et n’écrit rien par-dessus.",
- "Der GNOME-Schlüsselbund ist nicht erreichbar. Deine Termine bleiben unverschlüsselt, und Änderungen werden erst gespeichert, wenn er wieder da ist.": "Le trousseau GNOME est inaccessible. Vos événements restent non chiffrés et les modifications ne seront enregistrées qu’à son retour.",
- "Der GNOME-Schlüsselbund ist nicht erreichbar. LiCal speichert keine Termine ohne Verschlüsselung.": "Le trousseau GNOME est inaccessible. LiCal n’enregistre aucun événement sans chiffrement."
+ "Der GNOME-Schlüsselbund ist nicht erreichbar. LiCal speichert keine Termine ohne Verschlüsselung.": "Le trousseau GNOME est inaccessible. LiCal n’enregistre aucun événement sans chiffrement.",
+ "Der GNOME-Schlüsselbund ist nicht erreichbar. Deine Termine bleiben unverschlüsselt, und Änderungen werden nicht gespeichert, bis er wieder erreichbar ist.": "Le trousseau GNOME est inaccessible. Vos événements restent non chiffrés et les modifications ne sont pas enregistrées tant qu’il n’est pas de nouveau accessible."
 }

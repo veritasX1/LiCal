@@ -297,6 +297,6 @@
  "Termine geschützt": "Events Protected",
  "Der Schlüssel deiner Termine ist nicht erreichbar (GNOME-Schlüsselbund gesperrt?). LiCal zeigt deshalb keine Termine und speichert nichts, bis der Schlüsselbund entsperrt ist.": "The key to your events can’t be reached (is the GNOME keyring locked?). LiCal therefore shows no events and saves nothing until the keyring is unlocked.",
  "Die Kalenderdatei lässt sich mit diesem Schlüssel nicht öffnen. LiCal lässt sie unverändert und speichert nichts darüber.": "The calendar file can’t be opened with this key. LiCal leaves it unchanged and saves nothing over it.",
- "Der GNOME-Schlüsselbund ist nicht erreichbar. Deine Termine bleiben unverschlüsselt, und Änderungen werden erst gespeichert, wenn er wieder da ist.": "The GNOME keyring can’t be reached. Your events stay unencrypted, and changes are saved only once it’s back.",
- "Der GNOME-Schlüsselbund ist nicht erreichbar. LiCal speichert keine Termine ohne Verschlüsselung.": "The GNOME keyring can’t be reached. LiCal doesn’t save events without encryption."
+ "Der GNOME-Schlüsselbund ist nicht erreichbar. LiCal speichert keine Termine ohne Verschlüsselung.": "The GNOME keyring can’t be reached. LiCal doesn’t save events without encryption.",
+ "Der GNOME-Schlüsselbund ist nicht erreichbar. Deine Termine bleiben unverschlüsselt, und Änderungen werden nicht gespeichert, bis er wieder erreichbar ist.": "The GNOME keyring can’t be reached. Your events stay unencrypted, and changes aren’t saved until it can be reached again."
 }
