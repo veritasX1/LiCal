@@ -114,11 +114,12 @@ fun GlassMenu(choices: List<String>, selected: Int, dots: List<Color>? = null, s
 }
 
 /**
- * A question at the button that asked it (iOS 26, pictures 07 and 16): the question, below it one red capsule per action.
+ * A question at the button that asked it (iOS 26, pictures 07 and 16): the question, below it one capsule per action (red when
+ * [destructive]).
  * No „Abbrechen“ – a tap next to it or Back closes it without doing anything.
  */
 @Composable
-fun ConfirmBubble(question: String, actions: List<String>, onDismiss: () -> Unit, onChoose: (Int) -> Unit) {
+fun ConfirmBubble(question: String, actions: List<String>, onDismiss: () -> Unit, destructive: Boolean = true, onChoose: (Int) -> Unit) {
     val colors = palette()
     val density = LocalDensity.current
     Popup(popupPositionProvider = remember { BubblePosition(with(density) { EDGE.roundToPx() }, with(density) { 18.dp.roundToPx() }, end = false, above = null) },
@@ -128,7 +129,8 @@ fun ConfirmBubble(question: String, actions: List<String>, onDismiss: () -> Unit
                 BasicText(question, style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 14.dp, end = 8.dp, bottom = 12.dp))
                 val fill = if (colors.dark) Color(0x3D767680) else Color(0x29767680)
                 actions.forEachIndexed { index, action ->
-                    BasicText(action, style = style(17f, 400, colors.red).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                    // Red only for what destroys something (HIG; Richard) – saving is in the label color.
+                    BasicText(action, style = style(17f, 400, if (destructive) colors.red else colors.label).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                         modifier = Modifier.fillMaxWidth().clip(CircleShape).background(fill).clickable { onChoose(index) }
                             .semantics { contentDescription = "$question $action" }.padding(vertical = 14.dp))
                 }

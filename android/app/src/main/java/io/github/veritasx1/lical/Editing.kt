@@ -113,6 +113,21 @@ object Editing {
     fun skipOccurrence(series: Event, occurrenceStart: String) =
         series.copy(exdates = (series.exdates + occurrenceStart.take(10)).toSortedSet().toList())
 
+    private val WEEKDAYS = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")
+
+    /** A series moved to another weekday keeps its pattern (Richard 4d36ef6): BYDAY=MO a day later is BYDAY=TU; a
+     *  leading number (monthly „2MO“) stays. Twin of editing.shift_byday. */
+    fun shiftByday(rule: String?, days: Int): String? {
+        if (rule == null || Math.floorMod(days, 7) == 0) return rule
+        return rule.split(";").joinToString(";") { part ->
+            if (!part.startsWith("BYDAY=")) part else "BYDAY=" + part.drop(6).split(",").joinToString(",") { token ->
+                val code = token.takeLast(2)
+                val index = WEEKDAYS.indexOf(code)
+                if (index < 0) token else token.dropLast(2) + WEEKDAYS[Math.floorMod(index + days, 7)]
+            }
+        }
+    }
+
     /** „Nur diesen Termin“ (card cf07ab69, 4): the edited occurrence becomes an event of its own, without repetition;
      *  the series skips that day. Twin of editing.detach_occurrence. */
     fun detachOccurrence(series: Event, occurrenceStart: String, edited: Event, newId: String): Pair<Event, Event> =
@@ -130,10 +145,14 @@ object Editing {
         val headRule = (parts.filterNot { it.startsWith("COUNT=") || it.startsWith("UNTIL=") } +
             "UNTIL=%04d%02d%02d".format(last.year, last.monthValue, last.dayOfMonth)).joinToString(";")
         val tailParts = if (count == null) parts else {
-            val done = Rules.occurrences(listOf(series.copy(exdates = emptyList())), java.time.LocalDate.parse(series.start.take(10)), java.time.LocalDate.parse(day)).size
+            // Counted in the series' own zone – the day boundary is there (Richard 4d36ef6).
+            val done = Rules.occurrences(listOf(series.copy(exdates = emptyList())), java.time.LocalDate.parse(series.start.take(10)),
+                java.time.LocalDate.parse(day), series.tz ?: Rules.localZone()).size
             parts.map { if (it.startsWith("COUNT=")) "COUNT=${maxOf(1, count - done)}" else it }
         }
         return series.copy(rrule = headRule, exdates = series.exdates.filter { it < day }) to
-            edited.copy(id = newId, rrule = tailParts.joinToString(";"), exdates = series.exdates.filter { it >= day })
+            edited.copy(id = newId, exdates = series.exdates.filter { it >= day },
+                rrule = shiftByday(tailParts.joinToString(";"), java.time.temporal.ChronoUnit.DAYS.between(java.time.LocalDate.parse(day),
+                    java.time.LocalDate.parse(edited.start.take(10))).toInt()))
     }
 }

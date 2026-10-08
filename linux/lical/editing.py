@@ -182,6 +182,26 @@ def skip_occurrence(series, occurrence_start):
     return result
 
 
+WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
+
+
+def shift_byday(rule, days):
+    """A series moved to another weekday keeps its pattern (Richard 4d36ef6): BYDAY=MO moved a day later is BYDAY=TU.
+    A leading number (monthly „2MO“) stays."""
+    if not rule or not days % 7:
+        return rule
+    parts = []
+    for part in rule.split(";"):
+        if part.startswith("BYDAY="):
+            shifted = []
+            for token in part[6:].split(","):
+                number, code = token[:-2], token[-2:]
+                shifted.append(number + WEEKDAYS[(WEEKDAYS.index(code) + days) % 7] if code in WEEKDAYS else token)
+            part = "BYDAY=" + ",".join(shifted)
+        parts.append(part)
+    return ";".join(parts)
+
+
 def detach_occurrence(series, occurrence_start, edited, new_id):
     """„Nur diesen Termin“ (card cf07ab69, 4): the edited occurrence becomes an event of its own, without repetition;
     the series skips that day. Returns (series, single)."""
@@ -204,11 +224,13 @@ def split_series(series, occurrence_start, edited, new_id):
     tail_parts = parts
     if count is not None:
         bare = {**series, "exdates": []}
-        done = len(rules.occurrences([bare], date.fromisoformat(series["start"][:10]), date.fromisoformat(day)))
+        # Counted in the series' own zone – the day boundary is there (Richard 4d36ef6).
+        done = len(rules.occurrences([bare], date.fromisoformat(series["start"][:10]), date.fromisoformat(day), series.get("tz")))
         tail_parts = [f"COUNT={max(1, count - done)}" if part.startswith("COUNT=") else part for part in parts]
     exdates = series.get("exdates") or []
     head = {**series, "rrule": head_rule}
-    tail = {**{key: value for key, value in edited.items() if key != "exdates"}, "id": new_id, "rrule": ";".join(tail_parts)}
+    moved_days = (date.fromisoformat(edited["start"][:10]) - date.fromisoformat(day)).days
+    tail = {**{key: value for key, value in edited.items() if key != "exdates"}, "id": new_id, "rrule": shift_byday(";".join(tail_parts), moved_days)}
     head.pop("exdates", None)
     if [d for d in exdates if d < day]:
         head["exdates"] = [d for d in exdates if d < day]

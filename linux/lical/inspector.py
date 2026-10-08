@@ -433,7 +433,7 @@ def ask_series_change(window, title, on_choice):
     dialog.add_response("cancel", _("Abbrechen"))
     dialog.add_response("one", _("Nur diesen Termin"))
     dialog.add_response("future", _("Alle zukünftigen"))
-    dialog.set_default_response("future")
+    dialog.set_default_response("one")   # the careful choice (Richard)
     dialog.set_close_response("cancel")
     dialog.connect("response", lambda _d, response: on_choice(response))
     dialog.present(window)

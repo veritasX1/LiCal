@@ -53,6 +53,13 @@ def build():
                                        (SERIES, "2026-10-05T09:00", {**edited, "start": "2026-10-05T09:30", "end": "2026-10-05T10:45"})):
         head, tail = editing.split_series(series, occurrence, change, "neu")
         cases.append({"kind": "split", "series": series, "occurrence": occurrence, "edited": change, "head": head, "tail": tail})
+    # Richard 4d36ef6: COUNT counted in the series' zone; a move to another weekday shifts BYDAY.
+    zoned = {"id": "ny", "calendar": "arbeit", "title": "Call", "allDay": False, "start": "2026-10-20T22:00", "end": "2026-10-20T23:00",
+             "rrule": "FREQ=DAILY;COUNT=8", "tz": "America/New_York"}
+    for series, occurrence, change in ((zoned, "2026-10-23T22:00", {**zoned, "start": "2026-10-23T22:00", "end": "2026-10-23T23:00"}),
+                                       (SERIES, "2026-10-26T09:00", {**SERIES, "start": "2026-10-27T09:00", "end": "2026-10-27T10:00"})):
+        head, tail = editing.split_series(series, occurrence, change, "neu")
+        cases.append({"kind": "split", "series": series, "occurrence": occurrence, "edited": change, "head": head, "tail": tail})
     head, single = editing.detach_occurrence(SERIES, "2026-10-12T09:00", edited, "neu")
     cases.append({"kind": "detach", "series": SERIES, "occurrence": "2026-10-12T09:00", "edited": edited, "head": head, "tail": single})
     return cases
@@ -80,6 +87,8 @@ def check_known():
     head, tail = editing.split_series({**SERIES, "rrule": "FREQ=WEEKLY;BYDAY=MO;COUNT=6"}, "2026-10-19T09:00", SERIES | {"start": "2026-10-19T09:00"}, "n")
     assert "COUNT" not in head["rrule"] and tail["rrule"].endswith("COUNT=4")
     assert editing.split_series(SERIES, "2026-10-05T09:00", SERIES, "n")[1] is None   # from the first one: the whole series
+    assert editing.shift_byday("FREQ=WEEKLY;BYDAY=MO,FR", 1) == "FREQ=WEEKLY;BYDAY=TU,SA"
+    assert editing.shift_byday("FREQ=MONTHLY;BYDAY=2SU", 1) == "FREQ=MONTHLY;BYDAY=2MO"
     # Absences: all-day, the kind's name as title when the title says nothing, a deputy, 1–4 weeks.
     away = editing.set_absence({**TIMED, "title": "Neuer Termin"}, "urlaub")
     assert (away["allDay"], away["title"], away["absence"], away["start"], away["end"]) == (True, "Urlaub", "urlaub", "2026-10-07", "2026-10-08")

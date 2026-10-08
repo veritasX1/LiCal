@@ -136,7 +136,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 else if (canSave) Box {
                     CircleButton(tr("Sichern"), colors.red, Color.White, check = true) { save() }
                     if (confirmSeries) ConfirmBubble(tr("Dies ist ein wiederholter Termin."),
-                        listOf(tr("Nur diesen Termin sichern"), tr("Alle zukünftigen Termine sichern")), onDismiss = { confirmSeries = false }) { index ->
+                        listOf(tr("Nur diesen Termin sichern"), tr("Alle zukünftigen Termine sichern")), onDismiss = { confirmSeries = false }, destructive = false) { index ->
                         confirmSeries = false
                         save(onlyThis = index == 0)
                     }

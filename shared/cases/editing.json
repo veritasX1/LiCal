@@ -853,6 +853,99 @@
   "tail": null
  },
  {
+  "kind": "split",
+  "series": {
+   "id": "ny",
+   "calendar": "arbeit",
+   "title": "Call",
+   "allDay": false,
+   "start": "2026-10-20T22:00",
+   "end": "2026-10-20T23:00",
+   "rrule": "FREQ=DAILY;COUNT=8",
+   "tz": "America/New_York"
+  },
+  "occurrence": "2026-10-23T22:00",
+  "edited": {
+   "id": "ny",
+   "calendar": "arbeit",
+   "title": "Call",
+   "allDay": false,
+   "start": "2026-10-23T22:00",
+   "end": "2026-10-23T23:00",
+   "rrule": "FREQ=DAILY;COUNT=8",
+   "tz": "America/New_York"
+  },
+  "head": {
+   "id": "ny",
+   "calendar": "arbeit",
+   "title": "Call",
+   "allDay": false,
+   "start": "2026-10-20T22:00",
+   "end": "2026-10-20T23:00",
+   "rrule": "FREQ=DAILY;UNTIL=20261022",
+   "tz": "America/New_York"
+  },
+  "tail": {
+   "id": "neu",
+   "calendar": "arbeit",
+   "title": "Call",
+   "allDay": false,
+   "start": "2026-10-23T22:00",
+   "end": "2026-10-23T23:00",
+   "rrule": "FREQ=DAILY;COUNT=5",
+   "tz": "America/New_York"
+  }
+ },
+ {
+  "kind": "split",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-26T09:00",
+  "edited": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-27T09:00",
+   "end": "2026-10-27T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "head": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261025",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "tail": {
+   "id": "neu",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-27T09:00",
+   "end": "2026-10-27T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=TU"
+  }
+ },
+ {
   "kind": "detach",
   "series": {
    "id": "s",
