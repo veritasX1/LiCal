@@ -80,7 +80,7 @@ fun DayScreen(store: Store, day: LocalDate, onEvent: (Occurrence) -> Unit = {}, 
 private fun WeekStrip(day: LocalDate, onDay: (LocalDate) -> Unit) {
     val colors = palette()
     val monday = Rules.weekStart(day)
-    val today = LocalDate.now()
+    val today = rememberNow().toLocalDate()   // changes at midnight (13cb929d)
     Column(Modifier.fillMaxWidth().padding(horizontal = 8.dp)) {
         WeekdayLetters()
         Row(Modifier.fillMaxWidth()) {
@@ -119,11 +119,14 @@ private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> U
     val scroll = rememberScrollState()
     val density = LocalDensity.current
     var scrolled by remember(day) { mutableStateOf(false) }
+    val clock = rememberNow()
+    val today = clock.toLocalDate()
     LaunchedEffect(day, scroll.maxValue) {
         if (scrolled || scroll.maxValue == 0) return@LaunchedEffect
-        // Open at the morning: the first event (half an hour before), at the latest 7:30 – today at most an hour before now.
-        var hour = blocks.minOfOrNull { it.top / 60f - 0.5f }?.coerceAtMost(7.5f) ?: 7.5f
-        if (day == LocalDate.now()) hour = minOf(hour, LocalTime.now().hour - 1f)
+        // Another day opens at the morning: the first event (half an hour before), at the latest 7:30. Today opens an hour
+        // before now, so the now line is always in sight – in the evening too (Olaf 13cb929d: it sat under the bottom bar).
+        val hour = if (day == today) clock.hour + clock.minute / 60f - 1f
+            else blocks.minOfOrNull { it.top / 60f - 0.5f }?.coerceAtMost(7.5f) ?: 7.5f
         scroll.scrollTo(with(density) { (HOUR * maxOf(0f, hour)).roundToPx() })
         scrolled = true
     }
@@ -154,9 +157,9 @@ private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> U
                         drawLine(colors.separator, Offset(GUTTER.toPx() - 6.dp.toPx(), y), Offset(size.width, y), 1.dp.toPx())
                     }
                 }
-                val now = LocalTime.now()
+                val now = clock.toLocalTime()
                 for (h in 1 until 24) {
-                    val nearNow = day == LocalDate.now() && kotlin.math.abs(now.hour * 60 + now.minute - h * 60) < 14
+                    val nearNow = day == today && kotlin.math.abs(now.hour * 60 + now.minute - h * 60) < 14
                     if (!nearNow) BasicText("%02d:00".format(h), style = style(11f, 500, colors.secondary, tabular = true).copy(textAlign = TextAlign.End),
                         modifier = Modifier.width(GUTTER - 10.dp).offset(y = 8.dp + HOUR * h - 7.dp))
                 }
@@ -177,7 +180,7 @@ private fun DayTimeline(store: Store, day: LocalDate, onEvent: (Occurrence) -> U
                         }
                     }
                 }
-                if (day == LocalDate.now()) {
+                if (day == today) {
                     val y = 8.dp + HOUR * ((now.hour * 60 + now.minute) / 60f)
                     Canvas(Modifier.fillMaxWidth().height(4.dp).offset(y = y - 2.dp)) {
                         drawLine(colors.red, Offset(GUTTER.toPx() - 6.dp.toPx(), size.height / 2), Offset(size.width, size.height / 2), 1.dp.toPx())

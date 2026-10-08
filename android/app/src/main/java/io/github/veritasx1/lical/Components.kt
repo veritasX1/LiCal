@@ -1,5 +1,7 @@
 package io.github.veritasx1.lical
 
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -159,4 +161,27 @@ fun UpDownChevron(color: androidx.compose.ui.graphics.Color, modifier: Modifier 
         drawPath(up, color, style = style)
         drawPath(down, color, style = style)
     }
+}
+
+/** The clock for what the screens draw (card 13cb929d): it ticks on every minute change and when the app comes back to the
+ *  front – the red now line moves, „today“ changes at midnight. Before, LocalTime.now() was only read while drawing. */
+@Composable
+fun rememberNow(): java.time.LocalDateTime {
+    var now by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(java.time.LocalDateTime.now()) }
+    androidx.compose.runtime.LaunchedEffect(Unit) {
+        while (true) {
+            val current = java.time.LocalDateTime.now()
+            kotlinx.coroutines.delay((60 - current.second) * 1000L - current.nano / 1_000_000 + 50)
+            now = java.time.LocalDateTime.now()
+        }
+    }
+    val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
+    androidx.compose.runtime.DisposableEffect(owner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) now = java.time.LocalDateTime.now()
+        }
+        owner.lifecycle.addObserver(observer)
+        onDispose { owner.lifecycle.removeObserver(observer) }
+    }
+    return now
 }

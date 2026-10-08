@@ -80,7 +80,7 @@ fun MonthScreen(store: Store, focus: YearMonth, state: LazyListState, compact: B
     }
     LaunchedEffect(visible) { visible?.let { visibleCallback(it) } }
     val revision = store.revision
-    val today = remember { LocalDate.now() }
+    val today = rememberNow().toLocalDate()   // changes at midnight (13cb929d)
     LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
         items(rows.size, key = { rows[it].month.toString() + rows[it].days.first() }) { index ->
             WeekRow(store, rows[index], today, revision, compact) { dayCallback(it) }

@@ -51,9 +51,9 @@ class DetailsTest {
      *  floats at the foot and asks at the capsule – one red capsule, a tap next to it changes nothing. */
     @Test
     fun detailsChangeAndDelete() {
-        val day = LocalDate.of(2026, 10, 8)
+        val day = LocalDate.of(2026, 10, 7)
         val store = Store(null).apply {
-            events.add(Event(id = "z1", calendar = "privat", title = "Zahnarzt", allDay = false, start = "2026-10-08T10:00", end = "2026-10-08T11:00"))
+            events.add(Event(id = "z1", calendar = "privat", title = "Zahnarzt", allDay = false, start = "2026-10-07T10:00", end = "2026-10-07T11:00"))
         }
         compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
         compose.onNodeWithText("Zahnarzt").performClick()
