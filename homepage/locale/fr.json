@@ -5,7 +5,6 @@
  "Funktionen": "Fonctions",
  "Datenschutz": "Confidentialité",
  "Laden": "Télécharger",
- "Neu: Version 0.1 Beta · Ubuntu und Android": "Nouveau : version 0.1 bêta · Ubuntu et Android",
  "Dein Tag.<br><span class=\"gradient-text\">Auf einen Blick.": "Votre journée.<br><span class=\"gradient-text\">En un coup d’œil.",
  "Ansehen": "Découvrir",
  "Abwesenheiten</b> mit Vertretung, für Teams.": "Absences</b> avec remplaçant, pour les équipes.",
@@ -63,6 +62,7 @@
  "Hinweise</b> vor dem Termin, auch für ganztägige. Am Computer kommen sie auch, wenn LiCal geschlossen ist.": "Alertes</b> avant le rendez-vous, aussi pour ceux sur toute la journée. Sur l’ordinateur, elles arrivent même quand LiCal est fermé.",
  "Am Computer druckt LiCal einen oder mehrere Monate oder eine Terminliste, auch als PDF.": "Sur l’ordinateur, LiCal imprime un ou plusieurs mois ou une liste de rendez-vous, aussi en PDF.",
  "LiCal speichert deine Termine auf deinem Gerät. Weitergegeben wird nur ein Termin, den du selbst per QR-Code teilst. Kalender anderer Apps, etwa aus DAVx⁵, gleicht die jeweilige App ab, nicht LiCal.": "LiCal enregistre vos rendez-vous sur votre appareil. Seul un rendez-vous que vous partagez vous-même par code QR est transmis. Les calendriers d’autres apps, comme DAVx⁵, sont synchronisés par ces apps, pas par LiCal.",
- "Kostenlos, Version 0.1 Beta für Ubuntu 24.04 und neuer sowie Android 8 und neuer.": "Gratuit, version 0.1 bêta pour Ubuntu 24.04 et ultérieur ainsi qu’Android 8 et ultérieur.",
- "Herunterladen und installieren. LiCal fragt nach dem Kalender des Geräts, nach Mitteilungen für Hinweise und, wenn du einen QR-Code scannst, nach der Kamera.": "Téléchargez et installez. LiCal demande le calendrier de l’appareil, les notifications pour les alertes et, quand vous scannez un code QR, l’appareil photo."
+ "Herunterladen und installieren. LiCal fragt nach dem Kalender des Geräts, nach Mitteilungen für Hinweise und, wenn du einen QR-Code scannst, nach der Kamera.": "Téléchargez et installez. LiCal demande le calendrier de l’appareil, les notifications pour les alertes et, quand vous scannez un code QR, l’appareil photo.",
+ "Neu: Version 0.1.1 Beta · Hilfe und Lizenzen auf Android": "Nouveau : version 0.1.1 bêta · aide et licences sur Android",
+ "Kostenlos, Version 0.1.1 Beta für Ubuntu 24.04 und neuer sowie Android 8 und neuer.": "Gratuit, version 0.1.1 bêta pour Ubuntu 24.04 et ultérieur ainsi qu’Android 8 et ultérieur."
 }
