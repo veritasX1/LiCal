@@ -276,5 +276,7 @@
  "QR-Codes zeichnen und lesen": "Drawing and reading QR codes",
  "Kamera für QR-Codes": "Camera for QR codes",
  "Oberfläche": "User interface",
- "Programmiersprache und Hilfsbibliotheken": "Programming language and helper libraries"
+ "Programmiersprache und Hilfsbibliotheken": "Programming language and helper libraries",
+ "Gilt nach einem Neustart von LiCal.": "Takes effect after restarting LiCal.",
+ "Bundesland": "State"
 }
