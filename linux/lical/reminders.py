@@ -10,7 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import alerts
-from .store import Store, data_dir
+from .store import Store, sealed_path, data_dir
 
 APP_ID = "io.github.veritasx1.LiCal"
 LATEST_MISSED = timedelta(hours=6)
@@ -116,7 +116,7 @@ def run():
     reminders.calendar_path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
     monitor = folder.monitor_directory(Gio.FileMonitorFlags.WATCH_MOVES, None)
     monitor.connect("changed", lambda _m, file, other, _event: reminders.reload()
-                    if reminders.calendar_path.name in (file.get_basename(), other.get_basename() if other else None) else None)
+                    if {reminders.calendar_path.name, sealed_path(reminders.calendar_path).name} & {file.get_basename(), other.get_basename() if other else None} else None)
     reminders.tick()
     GLib.timeout_add_seconds(TICK_SECONDS, lambda: reminders.tick() or True)
     GLib.MainLoop().run()

@@ -12,6 +12,7 @@ from pathlib import Path
 
 SCRATCH = Path(tempfile.mkdtemp(prefix="lical-test-"))
 os.environ["XDG_DATA_HOME"] = os.environ["XDG_STATE_HOME"] = str(SCRATCH)
+os.environ["LICAL_SCHLUESSEL"] = "prozess"   # never the real keyring
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from lical import reminders  # noqa: E402
 from lical.store import Store  # noqa: E402

@@ -7,7 +7,7 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
-from . import holidays, rules
+from . import holidays, rules, vault
 from .i18n import _
 
 # Named in the app's language when they are first created (ids stay the same everywhere).
@@ -27,26 +27,65 @@ def data_dir():
     return Path(os.environ.get("XDG_DATA_HOME") or Path.home() / ".local" / "share") / "lical"
 
 
+def sealed_path(path):
+    """Where the sealed calendar lives next to the old plain file: kalender.json → kalender.lical (card 401b90b4)."""
+    return Path(path).with_suffix(".lical")
+
+
+def _wipe(path):
+    """The old plain file: overwritten with zeros, then removed (as far as the file system lets us)."""
+    try:
+        size = path.stat().st_size
+        with open(path, "r+b") as handle:
+            handle.write(b"\0" * size)
+            handle.flush()
+            os.fsync(handle.fileno())
+    finally:
+        path.unlink(missing_ok=True)
+
+
 class Store:
-    def __init__(self, path=None):
+    def __init__(self, path=None, key=None):
+        """[key]: the 32 bytes that seal the file; by default the keyring's for the real calendar, else one per process."""
         self.path = Path(path) if path else data_dir() / "kalender.json"
+        self.sealed = sealed_path(self.path)
+        if key is None:
+            real = self.path == data_dir() / "kalender.json" and os.environ.get("LICAL_SCHLUESSEL") != "prozess"   # tests: per process
+            key = vault.keyring_key() if real else vault.process_key()
+        self.key = key
         self.calendars = [dict(calendar) for calendar in DEFAULT_CALENDARS]
         self.events = []
         self.holidays = dict(DEFAULT_HOLIDAYS)
         self.listeners = []
-        if self.path.exists():
-            data = json.loads(self.path.read_text())
+        data, plain = None, False
+        if self.sealed.exists():
+            raw = self.sealed.read_bytes()
+            if self.key is None:
+                raise OSError("LiCal: Schlüssel der Kalenderdatei nicht erreichbar (GNOME-Schlüsselbund gesperrt?)")
+            data = json.loads(vault.open_sealed(self.key, raw))
+        elif self.path.exists():
+            data, plain = json.loads(self.path.read_text()), True
+        if data:
             self.calendars = data.get("calendars") or self.calendars
             self.events = data.get("events") or []
             self.holidays.update(data.get("holidays") or {})
+        # A calendar from before: sealed now, the plain file wiped (only once there is a key to seal with).
+        if plain and self.key is not None:
+            self._write()
+            _wipe(self.path)
+
+    def _write(self):
+        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
+        text = json.dumps({"version": 1, "calendars": self.calendars, "holidays": self.holidays, "events": self.events}, ensure_ascii=False, indent=1)
+        target = self.sealed if self.key is not None else self.path
+        temporary = target.with_suffix(".tmp")
+        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(vault.seal(self.key, text.encode()) if self.key is not None else text.encode())
+        os.replace(temporary, target)
 
     def save(self):
-        self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
-        temporary = self.path.with_suffix(".tmp")
-        fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-        with os.fdopen(fd, "w") as handle:
-            json.dump({"version": 1, "calendars": self.calendars, "holidays": self.holidays, "events": self.events}, handle, ensure_ascii=False, indent=1)
-        os.replace(temporary, self.path)
+        self._write()
         for listener in list(self.listeners):
             listener()
 

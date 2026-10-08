@@ -21,7 +21,8 @@ data class HolidaySettings(val name: String = "Feiertage", val color: String = "
 
 /** Calendars and events on this phone: one JSON file in the app's private folder, the same format as
  *  on Ubuntu (docs/DATA.md). Never in a cloud backup (res/xml/no_backup.xml). */
-class Store(private val file: File?, private val device: DeviceCalendars? = null) {
+/** [file]: the old plain name (kalender.json); the calendar itself is sealed next to it as kalender.lical (card 401b90b4). */
+class Store(private val file: File?, private val device: DeviceCalendars? = null, private val sealer: Sealer = Sealer.system()) {
     var calendars = DEFAULT_CALENDARS.toMutableList()
         private set
     var events = mutableListOf<Event>()
@@ -32,15 +33,29 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     var revision by mutableIntStateOf(0)
         private set
 
+    /** The file could not be read (wrong key, damaged): nothing is written over it then. */
+    private var unreadable = false
+
     init {
-        if (file != null && file.exists()) runCatching {
-            val data = JSONObject(file!!.readText())
+        val sealed = file?.let { Sealer.sealedFile(it) }
+        val text = when {
+            sealed != null && sealed.exists() -> runCatching { sealer.open(sealed.readBytes()).decodeToString() }.getOrElse { unreadable = true; null }
+            file != null && file.exists() -> file.readText()
+            else -> null
+        }
+        if (text != null) runCatching {
+            val data = JSONObject(text)
             data.optJSONArray("calendars")?.let { array -> calendars = (0 until array.length()).map { calendarFrom(array.getJSONObject(it)) }.toMutableList() }
             data.optJSONArray("events")?.let { array -> events = (0 until array.length()).map { eventFrom(array.getJSONObject(it)) }.toMutableList() }
             data.optJSONObject("holidays")?.let { json ->
                 holidays = HolidaySettings(json.optString("name", "Feiertage").let { if (it == tr("Feiertage")) "Feiertage" else it }, json.optString("color", "purple"), json.optBoolean("visible", true),
                     json.optString("state"), json.optBoolean("chosen"))
             }
+        }.onFailure { unreadable = true }
+        // A calendar from before: sealed now, the plain file wiped.
+        if (!unreadable && file != null && file.exists() && sealed?.exists() == false) {
+            write()
+            Sealer.wipe(file)
         }
     }
 
@@ -185,7 +200,14 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
 
     fun save() {
         revision++
-        val target = file ?: return
+        write()
+        onSaved?.invoke()
+    }
+
+    private fun write() {
+        val plain = file ?: return
+        if (unreadable) return
+        val target = Sealer.sealedFile(plain)
         val data = JSONObject().put("version", 1)
             .put("calendars", JSONArray(calendars.map { JSONObject().put("id", it.id).put("name", it.name).put("color", it.color).put("visible", it.visible) }))
             .put("holidays", JSONObject().put("name", holidays.name).put("color", holidays.color).put("visible", holidays.visible)
@@ -193,9 +215,8 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
             .put("events", JSONArray(events.map(::eventJson)))
         target.parentFile?.mkdirs()
         val temporary = File(target.parentFile, target.name + ".tmp")
-        temporary.writeText(data.toString(1))
+        temporary.writeBytes(sealer.seal(data.toString(1).toByteArray()))
         temporary.renameTo(target)
-        onSaved?.invoke()
     }
 
     companion object {
