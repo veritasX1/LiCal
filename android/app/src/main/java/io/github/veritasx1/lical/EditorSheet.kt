@@ -470,7 +470,11 @@ fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, mess
         // content is taller than the window goes onto the bottom space.
         val dialogView = androidx.compose.ui.platform.LocalView.current
         var overhang by remember { mutableStateOf(0) }
-        Box(Modifier.fillMaxSize().onSizeChanged { overhang = maxOf(0, it.height - dialogView.rootView.height) }
+        Box(Modifier.fillMaxSize().onSizeChanged { size ->
+            // Only a plausible overhang (a status bar's worth): an unmeasured or odd window must not push the sheet away
+            val window = dialogView.rootView.height
+            overhang = if (window > 0) (size.height - window).coerceIn(0, size.height / 8) else 0
+        }
             .clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
             // Bottom: the larger of navigation bar and gesture zone – with the gesture hint hidden the bar reports 0 px,
             // the gesture zone still 80 px (Michelle 288c354d), as LiMail's drafts sheet does
