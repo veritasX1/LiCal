@@ -40,7 +40,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.boundsInWindow
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -465,22 +466,15 @@ fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, mess
     // under the gesture bar (Michelle 288c354d). The window dims the screen itself.
     androidx.compose.ui.window.Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        // The dialog window starts below the status bar (frame 126…2400) while its content is laid out as tall as the
-        // screen, so the content's foot is cut off by that much (Michelle 288c354d). Measured, not assumed: whatever the
-        // content is taller than the window goes onto the bottom space.
-        val dialogView = androidx.compose.ui.platform.LocalView.current
-        var overhang by remember { mutableStateOf(0) }
-        Box(Modifier.fillMaxSize().onSizeChanged { size ->
-            // Only a plausible overhang (a status bar's worth): an unmeasured or odd window must not push the sheet away
-            val window = dialogView.rootView.height
-            overhang = if (window > 0) (size.height - window).coerceIn(0, size.height / 8) else 0
-        }
-            .clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
-            // Bottom: the larger of navigation bar and gesture zone – with the gesture hint hidden the bar reports 0 px,
-            // the gesture zone still 80 px (Michelle 288c354d), as LiMail's drafts sheet does
-            val density = androidx.compose.ui.platform.LocalDensity.current
-            val bottom = with(density) { maxOf(WindowInsets.navigationBars.getBottom(this), WindowInsets.mandatorySystemGestures.getBottom(this)).toDp() }
-            Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottom + 8.dp + with(density) { overhang.toDp() })) {
+        // Measured where it matters (Michelle 288c354d, three tries with window flags and insets failed): where the
+        // „Abbrechen“ card ends on the screen, and where it should end – above the gesture zone of the app's own window
+        // (inside dialogs the insets read 0), 8 dp higher. The difference goes onto the bottom space.
+        val view = androidx.compose.ui.platform.LocalView.current
+        val density = androidx.compose.ui.platform.LocalDensity.current
+        val gestureFoot = remember { activityBottomInset(view.context) }
+        var lift by remember { mutableStateOf(0) }
+        Box(Modifier.fillMaxSize().clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
+            Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp + with(density) { lift.toDp() })) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card)) {
                     // The explanation above the choices, small and grey like iOS
                     if (message != null) {
@@ -496,8 +490,30 @@ fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, mess
                 }
                 Spacer(Modifier.height(8.dp))
                 BasicText(tr("Abbrechen"), style = style(19f, 600, colors.red).copy(textAlign = TextAlign.Center),   // LiCal's accent, bold like the iOS calendar
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card).clickable(onClick = onCancel).padding(vertical = 17.dp))
+                    modifier = Modifier.fillMaxWidth().onGloballyPositioned { card ->
+                        val origin = IntArray(2).also { view.getLocationOnScreen(it) }
+                        val cardFoot = origin[1] + card.boundsInWindow().bottom.toInt()
+                        val wanted = screenHeight(view.context) - gestureFoot - with(density) { 8.dp.roundToPx() }
+                        val next = (lift + cardFoot - wanted).coerceIn(0, screenHeight(view.context) / 4)   // never more than a quarter
+                        if (kotlin.math.abs(next - lift) > 1) lift = next
+                    }.clip(RoundedCornerShape(14.dp)).background(card).clickable(onClick = onCancel).padding(vertical = 17.dp))
             }
         }
     }
 }
+
+/** The bottom inset of the app's own (edge-to-edge) window: the larger of navigation bar and gesture zone. */
+private fun activityBottomInset(context: android.content.Context): Int {
+    var c: android.content.Context? = context
+    while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
+    val insets = (c as? android.app.Activity)?.window?.decorView?.rootWindowInsets ?: return 0
+    val compat = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets)
+    val t = androidx.core.view.WindowInsetsCompat.Type
+    return maxOf(compat.getInsets(t.navigationBars()).bottom, compat.getInsets(t.mandatorySystemGestures()).bottom)
+}
+
+/** The whole screen's height in pixels (status and navigation bars included). */
+private fun screenHeight(context: android.content.Context): Int =
+    if (android.os.Build.VERSION.SDK_INT >= 30)
+        context.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds.height()
+    else context.resources.displayMetrics.heightPixels
