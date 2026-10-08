@@ -296,20 +296,22 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                     BasicText(tr("Zeitzonen-Unterstützung"), style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
                     IosSwitch(zones) { zones = it; Settings.timeZones = it }
                 }
-                // Language: like the system or chosen here – takes effect at the next start.
-                Spacer(Modifier.height(8.dp))
+                // Language: like the system or chosen here – takes effect at the next start. Own section „Sprache“ like Ubuntu/LiMail.
+                BasicText(tr("Sprache").uppercase(), style = style(13f, 400, colors.secondary),
+                    modifier = Modifier.padding(start = 32.dp, top = 18.dp, bottom = 6.dp))
                 val i18n = io.github.veritasx1.lical.i18n.I18n
                 var language by remember { mutableStateOf(i18n.chosen) }
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
                     (listOf<String?>(null) + i18n.LANGUAGES.keys).forEach { code ->
                         Row(Modifier.fillMaxWidth().clickable { i18n.chosen = code; language = code }.padding(horizontal = 16.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically) {
-                            BasicText(code?.let { i18n.LANGUAGES[it] } ?: tr("Sprache: wie das System"), style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
+                            BasicText(code?.let { i18n.LANGUAGES[it] } ?: tr("Wie das System"),   // same words as Ubuntu and LiMail (b895f806)
+                                 style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
                             if (code == language) BasicText("✓", style = style(17f, 600, colors.red))
                         }
                     }
                 }
-                BasicText(tr("Die Sprache wechselt beim nächsten Start von LiCal."), style = style(13f, 400, colors.secondary),
+                BasicText(tr("Gilt nach einem Neustart von LiCal."), style = style(13f, 400, colors.secondary),
                     modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp))
                 // Hilfe and Über LiCal like LiMail (card d38290c7)
                 var helpOpen by remember { mutableStateOf(false) }
@@ -430,7 +432,8 @@ private fun CalendarEditor(store: Store, calendar: CalendarInfo, onClose: () -> 
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(card)
                     .clickable { confirm = true }.padding(horizontal = 16.dp, vertical = 12.dp))
         }
-        if (confirm) ActionSheet(listOf(tr("Kalender löschen") to true), onCancel = { confirm = false }) {
+        if (confirm) ActionSheet(listOf(tr("Kalender löschen") to true), onCancel = { confirm = false },
+            message = tr("Alle Termine in diesem Kalender werden gelöscht.")) {
             store.deleteCalendar(calendar.id); confirm = false; onClose()
         }
     }

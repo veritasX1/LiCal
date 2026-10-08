@@ -456,21 +456,32 @@ private fun Wheel(values: List<Int>, selected: Int, onPick: (Int) -> Unit) {
 
 /** An iOS action sheet: the choices in a card, "Abbrechen" below. */
 @Composable
-fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, onChoose: (Int) -> Unit) {
+fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, message: String? = null, onChoose: (Int) -> Unit) {
     val colors = palette()
     val card = if (colors.dark) Color(0xFF2C2C2E) else Color.White
-    Box(Modifier.fillMaxSize().background(Color(0x55000000)).clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
-        Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(10.dp)) {
-            Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card)) {
-                choices.forEachIndexed { index, (label, destructive) ->
-                    if (index > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
-                    BasicText(label, style = style(19f, 400, if (destructive) colors.red else colors.system("blue")).copy(textAlign = TextAlign.Center),
-                        modifier = Modifier.fillMaxWidth().clickable { onChoose(index) }.padding(vertical = 17.dp))
+    // Its own edge-to-edge window: inside another dialog the system bars give no insets, and „Abbrechen“ slid
+    // under the gesture bar (Michelle 288c354d). The window dims the screen itself.
+    androidx.compose.ui.window.Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(
+        usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Box(Modifier.fillMaxSize().clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
+            Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(10.dp)) {
+                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card)) {
+                    // The explanation above the choices, small and grey like iOS
+                    if (message != null) {
+                        BasicText(message, style = style(13f, 400, colors.secondary).copy(textAlign = TextAlign.Center),
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp))
+                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
+                    }
+                    choices.forEachIndexed { index, (label, destructive) ->
+                        if (index > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
+                        BasicText(label, style = style(19f, 400, if (destructive) colors.red else colors.system("blue")).copy(textAlign = TextAlign.Center),
+                            modifier = Modifier.fillMaxWidth().clickable { onChoose(index) }.padding(vertical = 17.dp))
+                    }
                 }
+                Spacer(Modifier.height(8.dp))
+                BasicText(tr("Abbrechen"), style = style(19f, 600, colors.system("blue")).copy(textAlign = TextAlign.Center),
+                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card).clickable(onClick = onCancel).padding(vertical = 17.dp))
             }
-            Spacer(Modifier.height(8.dp))
-            BasicText(tr("Abbrechen"), style = style(19f, 600, colors.system("blue")).copy(textAlign = TextAlign.Center),
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card).clickable(onClick = onCancel).padding(vertical = 17.dp))
         }
     }
 }
