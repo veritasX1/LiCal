@@ -360,15 +360,16 @@ private fun HolidaysGroup(store: Store, card: Color) {
         }
         Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText("Bundesland", style = style(17f, 400, colors.label), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 38.dp))
-            BasicText(Holidays.STATES.firstOrNull { it.first == store.holidays.state }?.second.orEmpty(), style = style(17f, 400, colors.secondary).copy(textAlign = TextAlign.End),
+            BasicText(tr("Bundesland"), style = style(17f, 400, colors.label), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 38.dp))
+            BasicText(Holidays.STATES.firstOrNull { it.first == store.holidays.state }?.second?.let { tr(it) }.orEmpty(),   // „Nur bundesweit“ übersetzt (b895f806)
+                style = style(17f, 400, colors.secondary).copy(textAlign = TextAlign.End),
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
             UpDownChevron(colors.secondary)
         }
         if (open) Holidays.STATES.forEach { (key, name) ->
             Row(Modifier.fillMaxWidth().clickable { store.setHolidays(store.holidays.copy(state = key)); open = false }
                 .padding(start = 70.dp, end = 16.dp, top = 10.dp, bottom = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(name, style = style(16f, 400, colors.label), modifier = Modifier.weight(1f))
+                BasicText(tr(name), style = style(16f, 400, colors.label), modifier = Modifier.weight(1f))
                 if (key == store.holidays.state) BasicText("✓", style = style(16f, 600, colors.red))
             }
         }
