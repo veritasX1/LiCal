@@ -508,8 +508,8 @@ private fun activityBottomInset(context: android.content.Context): Int {
     while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
     val insets = (c as? android.app.Activity)?.window?.decorView?.rootWindowInsets ?: return 0
     val compat = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets)
-    val t = androidx.core.view.WindowInsetsCompat.Type
-    return maxOf(compat.getInsets(t.navigationBars()).bottom, compat.getInsets(t.mandatorySystemGestures()).bottom)
+    return maxOf(compat.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom,
+        compat.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures()).bottom)
 }
 
 /** The whole screen's height in pixels (status and navigation bars included). */
