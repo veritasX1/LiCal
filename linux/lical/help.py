@@ -41,7 +41,8 @@ def show_help(parent):
     for title, entries in sections():
         group = Adw.PreferencesGroup(title=title)
         for entry_title, text in entries:
-            row = Adw.ExpanderRow(title=entry_title, css_classes=["lical-help-entry"])
+            row = Adw.ExpanderRow(title=entry_title)
+            row.add_css_class("lical-help-entry")  # css_classes= würde „expander“/„empty“ von libadwaita löschen
             label = Gtk.Label(label=text, wrap=True, xalign=0, selectable=True, margin_top=10, margin_bottom=12, margin_start=12, margin_end=12)
             row.add_row(Adw.PreferencesRow(child=label, activatable=False))
             group.add(row)
