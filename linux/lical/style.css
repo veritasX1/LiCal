@@ -150,3 +150,4 @@ window, .lical-content, .lical-toolbar {
 /* Hilfe (card d38290c7): disclosure like the Mac and LiMail – closed points right, open points down. */
 row.lical-help-entry image.expander-row-arrow { -gtk-icon-transform: rotate(-90deg); }
 row.lical-help-entry:checked image.expander-row-arrow { -gtk-icon-transform: none; }
+row.lical-help-entry:checked image.expander-row-arrow:not(:disabled) { color: inherit; opacity: var(--dim-opacity); }  /* geöffnet grau wie am Mac, nicht Akzentblau */
