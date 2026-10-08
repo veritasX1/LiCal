@@ -20,8 +20,8 @@ android {
         applicationId = "io.github.veritasx1.lical"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = 2
+        versionName = "0.1.1"
     }
 
     signingConfigs {
@@ -44,6 +44,8 @@ android {
         }
         release {
             manifestPlaceholders["appLabel"] = "LiCal"
+            // -Pprobe: the release build as its own package next to Olaf's LiCal, for a smoke test with R8 first
+            if (project.hasProperty("probe")) { applicationIdSuffix = ".probe"; manifestPlaceholders["appLabel"] = "LiCal Probe" }
             signingConfig = if (keystoreProperties.isNotEmpty()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
