@@ -32,6 +32,10 @@ class SealerTest {
         store.put(Event(id = "y", calendar = "privat", title = "Elternabend", allDay = false, start = "2026-10-08T19:00", end = "2026-10-08T20:00"))
         assertEquals(setOf("Zahnarzt", "Elternabend"), Store(plain).events.map { it.title }.toSet())
         assertFalse(plain.exists())
+        // Richard C: a plain file left next to a readable sealed one (cut off between sealing and wiping) – wiped too.
+        plain.writeText("""{"version":1,"events":[$event]}""")
+        assertEquals(setOf("Zahnarzt", "Elternabend"), Store(plain).events.map { it.title }.toSet())
+        assertFalse("Klartext neben der versiegelten Datei blieb liegen", plain.exists())
     }
 
     @Test
@@ -42,7 +46,7 @@ class SealerTest {
         val sealed = Sealer.sealedFile(plain)
         val before = sealed.readBytes()
         val stranger = Store(plain, sealer = Sealer.withKey(ByteArray(32) { 7 }))
-        assertTrue(stranger.events.isEmpty())
+        assertTrue(stranger.events.isEmpty() && stranger.unreadable)
         stranger.put(Event(id = "x", calendar = "privat", title = "Fremd", allDay = false, start = "2026-10-08T10:00", end = "2026-10-08T11:00"))
         assertTrue("die Datei wurde überschrieben", before.contentEquals(sealed.readBytes()))
         val changed = before.copyOf().also { it[it.lastIndex] = (it[it.lastIndex].toInt() xor 1).toByte() }

@@ -292,5 +292,11 @@
  "Möchtest du die Änderungen an diesem Termin wirklich verwerfen?": "Voulez-vous vraiment annuler les modifications de cet événement ?",
  "Dies ist ein wiederholter Termin. Was soll gelöscht werden?": "Cet événement se répète. Que faut-il supprimer ?",
  "Möchtest du diesen Termin wirklich löschen?": "Voulez-vous vraiment supprimer cet événement ?",
- "Ohne": "Aucune"
+ "Ohne": "Aucune",
+ "Die Kalenderdatei lässt sich nicht öffnen. LiCal lässt sie unverändert und speichert keine Änderungen.": "Impossible d’ouvrir le fichier du calendrier. LiCal le laisse intact et n’enregistre aucune modification.",
+ "Termine geschützt": "Événements protégés",
+ "Der Schlüssel deiner Termine ist nicht erreichbar (GNOME-Schlüsselbund gesperrt?). LiCal zeigt deshalb keine Termine und speichert nichts, bis der Schlüsselbund entsperrt ist.": "La clé de vos événements est inaccessible (trousseau GNOME verrouillé ?). LiCal n’affiche donc aucun événement et n’enregistre rien tant que le trousseau n’est pas déverrouillé.",
+ "Die Kalenderdatei lässt sich mit diesem Schlüssel nicht öffnen. LiCal lässt sie unverändert und speichert nichts darüber.": "Impossible d’ouvrir le fichier du calendrier avec cette clé. LiCal le laisse intact et n’écrit rien par-dessus.",
+ "Der GNOME-Schlüsselbund ist nicht erreichbar. Deine Termine bleiben unverschlüsselt, und Änderungen werden erst gespeichert, wenn er wieder da ist.": "Le trousseau GNOME est inaccessible. Vos événements restent non chiffrés et les modifications ne seront enregistrées qu’à son retour.",
+ "Der GNOME-Schlüsselbund ist nicht erreichbar. LiCal speichert keine Termine ohne Verschlüsselung.": "Le trousseau GNOME est inaccessible. LiCal n’enregistre aucun événement sans chiffrement."
 }

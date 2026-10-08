@@ -292,5 +292,11 @@
  "Möchtest du die Änderungen an diesem Termin wirklich verwerfen?": "Are you sure you want to discard your changes to this event?",
  "Dies ist ein wiederholter Termin. Was soll gelöscht werden?": "This is a repeating event. What should be deleted?",
  "Möchtest du diesen Termin wirklich löschen?": "Are you sure you want to delete this event?",
- "Ohne": "None"
+ "Ohne": "None",
+ "Die Kalenderdatei lässt sich nicht öffnen. LiCal lässt sie unverändert und speichert keine Änderungen.": "The calendar file can’t be opened. LiCal leaves it unchanged and doesn’t save any changes.",
+ "Termine geschützt": "Events Protected",
+ "Der Schlüssel deiner Termine ist nicht erreichbar (GNOME-Schlüsselbund gesperrt?). LiCal zeigt deshalb keine Termine und speichert nichts, bis der Schlüsselbund entsperrt ist.": "The key to your events can’t be reached (is the GNOME keyring locked?). LiCal therefore shows no events and saves nothing until the keyring is unlocked.",
+ "Die Kalenderdatei lässt sich mit diesem Schlüssel nicht öffnen. LiCal lässt sie unverändert und speichert nichts darüber.": "The calendar file can’t be opened with this key. LiCal leaves it unchanged and saves nothing over it.",
+ "Der GNOME-Schlüsselbund ist nicht erreichbar. Deine Termine bleiben unverschlüsselt, und Änderungen werden erst gespeichert, wenn er wieder da ist.": "The GNOME keyring can’t be reached. Your events stay unencrypted, and changes are saved only once it’s back.",
+ "Der GNOME-Schlüsselbund ist nicht erreichbar. LiCal speichert keine Termine ohne Verschlüsselung.": "The GNOME keyring can’t be reached. LiCal doesn’t save events without encryption."
 }

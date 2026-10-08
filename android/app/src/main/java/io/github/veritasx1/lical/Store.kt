@@ -33,8 +33,9 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     var revision by mutableIntStateOf(0)
         private set
 
-    /** The file could not be read (wrong key, damaged): nothing is written over it then. */
-    private var unreadable = false
+    /** The file could not be read (wrong key, damaged): nothing is written over it then, and the app says so. */
+    var unreadable = false
+        private set
 
     init {
         val sealed = file?.let { Sealer.sealedFile(it) }
@@ -52,9 +53,10 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
                     json.optString("state"), json.optBoolean("chosen"))
             }
         }.onFailure { unreadable = true }
-        // A calendar from before: sealed now, the plain file wiped.
-        if (!unreadable && file != null && file.exists() && sealed?.exists() == false) {
-            write()
+        // A calendar from before: sealed now, the plain file wiped. A plain file next to a readable sealed one (cut off
+        // between the two steps, Richard): wiped as well.
+        if (!unreadable && file != null && file.exists()) {
+            if (sealed?.exists() == false) write()
             Sealer.wipe(file)
         }
     }

@@ -7,6 +7,8 @@ import uuid
 from datetime import date, datetime, timedelta
 from pathlib import Path
 
+from cryptography.exceptions import InvalidTag
+
 from . import holidays, rules, vault
 from .i18n import _
 
@@ -53,36 +55,53 @@ class Store:
             real = self.path == data_dir() / "kalender.json" and os.environ.get("LICAL_SCHLUESSEL") != "prozess"   # tests: per process
             key = vault.keyring_key() if real else vault.process_key()
         self.key = key
+        # Privacy first (Richard, card 401b90b4): without a key nothing is written – never plain text again; a file
+        # that cannot be opened (other key, damaged) is never written over. [problem] says why, for the window.
+        self.problem = None
         self.calendars = [dict(calendar) for calendar in DEFAULT_CALENDARS]
         self.events = []
         self.holidays = dict(DEFAULT_HOLIDAYS)
         self.listeners = []
         data, plain = None, False
         if self.sealed.exists():
-            raw = self.sealed.read_bytes()
             if self.key is None:
-                raise OSError("LiCal: Schlüssel der Kalenderdatei nicht erreichbar (GNOME-Schlüsselbund gesperrt?)")
-            data = json.loads(vault.open_sealed(self.key, raw))
+                self.problem = _("Der Schlüssel deiner Termine ist nicht erreichbar (GNOME-Schlüsselbund gesperrt?). "
+                                 "LiCal zeigt deshalb keine Termine und speichert nichts, bis der Schlüsselbund entsperrt ist.")
+            else:
+                try:
+                    data = json.loads(vault.open_sealed(self.key, self.sealed.read_bytes()))
+                except (InvalidTag, ValueError):
+                    self.problem = _("Die Kalenderdatei lässt sich mit diesem Schlüssel nicht öffnen. LiCal lässt sie unverändert "
+                                     "und speichert nichts darüber.")
         elif self.path.exists():
             data, plain = json.loads(self.path.read_text()), True
+            if self.key is None:
+                self.problem = _("Der GNOME-Schlüsselbund ist nicht erreichbar. Deine Termine bleiben unverschlüsselt, "
+                                 "und Änderungen werden erst gespeichert, wenn er wieder da ist.")
+        elif self.key is None:
+            self.problem = _("Der GNOME-Schlüsselbund ist nicht erreichbar. LiCal speichert keine Termine ohne Verschlüsselung.")
         if data:
             self.calendars = data.get("calendars") or self.calendars
             self.events = data.get("events") or []
             self.holidays.update(data.get("holidays") or {})
-        # A calendar from before: sealed now, the plain file wiped (only once there is a key to seal with).
-        if plain and self.key is not None:
-            self._write()
-            _wipe(self.path)
+        if self.problem is None:
+            # A calendar from before: sealed now. A plain file next to a readable sealed one (cut off between the two
+            # steps): wiped as well.
+            if plain:
+                self._write()
+            if self.path.exists():
+                _wipe(self.path)
 
     def _write(self):
+        if self.key is None or self.problem is not None:
+            return
         self.path.parent.mkdir(parents=True, exist_ok=True, mode=0o700)
         text = json.dumps({"version": 1, "calendars": self.calendars, "holidays": self.holidays, "events": self.events}, ensure_ascii=False, indent=1)
-        target = self.sealed if self.key is not None else self.path
-        temporary = target.with_suffix(".tmp")
+        temporary = self.sealed.with_suffix(".tmp")
         fd = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
         with os.fdopen(fd, "wb") as handle:
-            handle.write(vault.seal(self.key, text.encode()) if self.key is not None else text.encode())
-        os.replace(temporary, target)
+            handle.write(vault.seal(self.key, text.encode()))
+        os.replace(temporary, self.sealed)
 
     def save(self):
         self._write()

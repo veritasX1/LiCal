@@ -10,6 +10,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gdk, Gio, GLib, Gtk
 
 from . import theme  # noqa: F401  (registers the font)
+from .i18n import _
 from .store import Store
 from .window import CalendarWindow
 
@@ -59,6 +60,14 @@ class Application(Adw.Application):
         if window is None:
             load_css()
             window = CalendarWindow(self, self.store or Store())
+            # The calendar could not be opened or would not be sealed (card 401b90b4): say so, never quietly.
+            if window.store.problem:
+                def warn():
+                    dialog = Adw.AlertDialog(heading=_("Termine geschützt"), body=window.store.problem)
+                    dialog.add_response("ok", _("OK"))
+                    dialog.present(window)
+                    return False
+                GLib.idle_add(warn)
         window.present()
         if self.open_day is not None:
             day, self.open_day = self.open_day, None
