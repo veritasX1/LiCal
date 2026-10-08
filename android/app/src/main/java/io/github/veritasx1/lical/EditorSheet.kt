@@ -19,7 +19,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
-import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -40,8 +39,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.layout.boundsInWindow
-import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,12 +68,17 @@ private enum class Picker { None, StartDate, StartTime, EndDate, EndTime }
 fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> Unit) {
     val colors = palette()
     val series = remember(request) { store.event(request.event.id) }
-    var draft by remember(request) { mutableStateOf(if (request.isNew && request.event.title == "Neuer Termin") request.event.copy(title = "") else request.event) }
+    val initial = remember(request) { if (request.isNew && request.event.title == "Neuer Termin") request.event.copy(title = "") else request.event }
+    var draft by remember(request) { mutableStateOf(initial) }
     val titleFocus = remember { androidx.compose.ui.focus.FocusRequester() }
     var picker by remember(request) { mutableStateOf(Picker.None) }
     var confirmDiscard by remember(request) { mutableStateOf(false) }
     var confirmDelete by remember(request) { mutableStateOf(false) }
     val changed = draft != request.event || request.isNew
+    // iOS 26 (card a7ca4e69): ✓ is grey and does nothing until a new event has a title, or an existing one was changed.
+    val canSave = if (request.isNew) draft.title.isNotBlank() else draft != request.event
+    // ✕ asks only when something would be lost (a new event: anything typed or chosen).
+    val dirty = draft != initial
     // A read-only calendar (holidays): the event is shown, not changed.
     val readOnly = !request.isNew && store.isReadOnly(request.event.calendar)
     val lock = if (readOnly) Modifier.pointerInput(Unit) { awaitPointerEventScope { while (true) { awaitPointerEvent(androidx.compose.ui.input.pointer.PointerEventPass.Initial).changes.forEach { it.consume() } } } } else Modifier
@@ -109,12 +111,22 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(sheetBackground)) {
             // ✕  title  ✓
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircleButton(tr("Abbrechen"), if (colors.dark) Color(0xFF2C2C2E) else Color.White, colors.label) {
-                    if (changed && !request.isNew) confirmDiscard = true else onClose(null)
+                Box {
+                    CircleButton(tr("Abbrechen"), if (colors.dark) Color(0xFF2C2C2E) else Color.White, colors.label) {
+                        if (dirty && !readOnly) confirmDiscard = true else onClose(null)
+                    }
+                    // The question at ✕ (card 2ee72a48, iPhone picture 07).
+                    if (confirmDiscard) ConfirmBubble(
+                        if (request.isNew) tr("Soll dieser neue Termin wirklich gelöscht werden?") else tr("Möchtest du die Änderungen an diesem Termin wirklich verwerfen?"),
+                        listOf(tr("Änderungen verwerfen")), onDismiss = { confirmDiscard = false }) { onClose(null) }
                 }
-                BasicText(if (request.isNew) tr("Neuer Termin") else if (readOnly) tr("Termin") else tr("Termin bearbeiten"), style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center),
+                // „Neu“ like iOS 26 (card a7ca4e69); its „Ereignis | Erinnerung“ switch is left out – LiCal has no reminders to switch to.
+                BasicText(if (request.isNew) tr("Neu") else if (readOnly) tr("Termin") else tr("Termin bearbeiten"), style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center),
                     modifier = Modifier.weight(1f))
-                if (readOnly) Spacer(Modifier.size(48.dp)) else CircleButton(tr("Sichern"), colors.red, Color.White, check = true) { save() }
+                if (readOnly) Spacer(Modifier.size(48.dp))
+                else if (canSave) CircleButton(tr("Sichern"), colors.red, Color.White, check = true) { save() }
+                else CircleButton(tr("Sichern"), if (colors.dark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6), if (colors.dark) Color(0xFF8E8E93) else Color.White,
+                    check = true, enabled = false) {}
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.ime).padding(horizontal = 16.dp)
                 ) {
@@ -178,7 +190,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                         Divider(colors)
                         val zones = listOf<String?>(null) + (Settings.ZONES + listOfNotNull(draft.tz, Rules.localZone())).distinct().sortedBy { Settings.zoneLabel(it) }
                         MenuRow(tr("Zeitzone"), draft.tz?.let { Settings.zoneLabel(it) } ?: "Ortszeit",
-                            zones.map { it?.let(Settings::zoneLabel) ?: tr("Ortszeit (schwebend)") }, enabled = !readOnly) { index -> draft = draft.copy(tz = zones[index]) }
+                            zones.map { it?.let(Settings::zoneLabel) ?: tr("Ortszeit (schwebend)") }, enabled = !readOnly, separatorAfter = setOf(0)) { index -> draft = draft.copy(tz = zones[index]) }
                     }
                     Divider(colors)
                     MenuRow(tr("Wiederholen"), Editing.repeatLabel(draft.rrule), Editing.REPEATS.map { it.second }) { index ->
@@ -190,7 +202,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 if (!draft.calendar.startsWith(DEVICE) && draft.calendar != Holidays.CALENDAR) Spacer(Modifier.height(18.dp))
                 if (!draft.calendar.startsWith(DEVICE) && draft.calendar != Holidays.CALENDAR) Group(groupBackground, lock) {
                     val labels = listOf(tr("Keine")) + Editing.ABSENCES.map { it.label }
-                    MenuRow(tr("Abwesenheit"), if (draft.absence == null) tr("Keine") else Editing.absenceLabel(draft.absence), labels, enabled = !readOnly) { index ->
+                    MenuRow(tr("Abwesenheit"), if (draft.absence == null) tr("Keine") else Editing.absenceLabel(draft.absence), labels, enabled = !readOnly, separatorAfter = setOf(0)) { index ->
                         draft = Editing.setAbsence(draft, if (index == 0) null else Editing.ABSENCES[index - 1].key)
                     }
                     if (draft.absence != null) {
@@ -237,10 +249,10 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                         if (chosen != null && !draft.calendar.startsWith(DEVICE) && !Reminders.mayNotify(context) && android.os.Build.VERSION.SDK_INT >= 33)
                             notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     }
-                    MenuRow(tr("Hinweis"), Alerts.label(draft.alerts.getOrNull(0), draft.allDay), labels, enabled = !readOnly) { choose(0, it) }
+                    MenuRow(tr("Hinweis"), Alerts.label(draft.alerts.getOrNull(0), draft.allDay), labels, enabled = !readOnly, separatorAfter = setOf(0)) { choose(0, it) }
                     if (draft.alerts.isNotEmpty()) {
                         Divider(colors)
-                        MenuRow(tr("Zweiter Hinweis"), Alerts.label(draft.alerts.getOrNull(1), draft.allDay), labels, enabled = !readOnly) { choose(1, it) }
+                        MenuRow(tr("Zweiter Hinweis"), Alerts.label(draft.alerts.getOrNull(1), draft.allDay), labels, enabled = !readOnly, separatorAfter = setOf(0)) { choose(1, it) }
                     }
                 }
                 if (alertHint != null) BasicText(alertHint!!, style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 16.dp, top = 6.dp))
@@ -260,9 +272,13 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 }
                 if (!request.isNew && !readOnly) {
                     Spacer(Modifier.height(18.dp))
-                    Group(groupBackground, lock) {
-                        BasicText(tr("Termin löschen"), style = style(17f, 500, colors.red).copy(textAlign = TextAlign.Center),
-                            modifier = Modifier.fillMaxWidth().clickable { confirmDelete = true }.padding(14.dp))
+                    Box {
+                        Group(groupBackground, lock) {
+                            BasicText(tr("Termin löschen"), style = style(17f, 500, colors.red).copy(textAlign = TextAlign.Center),
+                                modifier = Modifier.fillMaxWidth().clickable { confirmDelete = true }.padding(14.dp))
+                        }
+                        // The question at the button (card 2ee72a48, iPhone picture 16).
+                        if (confirmDelete) DeleteBubble(store, request.event.id, request.occurrenceStart, onDismiss = { confirmDelete = false }) { onClose(null) }
                     }
                 }
                 Spacer(Modifier.height(40.dp))
@@ -281,15 +297,6 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 scanHint = tr("In diesem QR-Code steht kein Termin.")
             }
         }
-        if (confirmDiscard) ActionSheet(listOf(tr("Änderungen verwerfen") to true), onCancel = { confirmDiscard = false }) { onClose(null) }
-        if (confirmDelete) {
-            val repeating = series?.rrule != null && request.occurrenceStart != null
-            val choices = if (repeating) listOf(tr("Nur diesen Termin löschen") to true, tr("Alle Termine löschen") to true) else listOf(tr("Termin löschen") to true)
-            ActionSheet(choices, onCancel = { confirmDelete = false }) { index ->
-                if (repeating && index == 0) store.put(Editing.skipOccurrence(series!!, request.occurrenceStart!!)) else store.delete(request.event.id)
-                onClose(null)
-            }
-        }
     }
 }
 
@@ -304,8 +311,8 @@ private fun Group(background: Color, modifier: Modifier = Modifier, content: @Co
 private fun Divider(colors: Palette) = Box(Modifier.padding(start = 14.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
 
 @Composable
-private fun CircleButton(label: String, background: Color, foreground: Color, check: Boolean = false, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(background).clickable(onClick = onClick).semantics { contentDescription = label },
+private fun CircleButton(label: String, background: Color, foreground: Color, check: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    Box(Modifier.size(48.dp).clip(CircleShape).background(background).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
         contentAlignment = Alignment.Center) {
         androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
             val s = size.minDimension / 20f
@@ -353,13 +360,17 @@ fun IosSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** A row that opens a short list to choose from (iOS: a pop-up menu with its stacked up-down chevron). */
+/** A row that opens a short list to choose from (iOS 26: a pop-up menu floating at the row, card b61c1670; the form stays
+ *  where it is). [separatorAfter]: a line after these choices, like iOS after „Ohne“. Also used in the event details. */
 @Composable
-private fun MenuRow(label: String, value: String, choices: List<String>, dot: Color? = null, dots: List<Color>? = null, enabled: Boolean = true, onChoose: (Int) -> Unit) {
+fun MenuRow(label: String, value: String, choices: List<String>, dot: Color? = null, dots: List<Color>? = null, enabled: Boolean = true,
+            separatorAfter: Set<Int> = emptySet(), onChoose: (Int) -> Unit) {
     val colors = palette()
     var open by remember { mutableStateOf(false) }
-    Column {
-        Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { open = !open }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+    // A tap on the row while the menu is open only closes it (the popup's outside tap comes first).
+    var closedAt by remember { mutableStateOf<Long?>(null) }
+    Box {
+        Row(Modifier.fillMaxWidth().clickable(enabled = enabled) { if (closedAt.let { it == null || android.os.SystemClock.uptimeMillis() - it > 300 }) open = true }.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             // The label stays whole; a long value (an e-mail address as calendar name) is shortened with "…".
             BasicText(label, style = style(17f, 400, colors.label), maxLines = 1, softWrap = false)
             // The value takes the rest, flush right; only a value too long for it ends in "…".
@@ -370,18 +381,7 @@ private fun MenuRow(label: String, value: String, choices: List<String>, dot: Co
             }
             UpDownChevron(colors.secondary)
         }
-        AnimatedVisibility(open) {
-            Column(Modifier.padding(start = 14.dp)) {
-                choices.forEachIndexed { index, choice ->
-                    Row(Modifier.fillMaxWidth().clickable { onChoose(index); open = false }.padding(vertical = 11.dp, horizontal = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(if (choice == value) "✓" else "", style = style(15f, 700, colors.red), modifier = Modifier.width(24.dp))
-                        dots?.getOrNull(index)?.let { Box(Modifier.padding(end = 8.dp).size(12.dp).clip(CircleShape).background(it)) }
-                        BasicText(choice, style = style(17f, 400, colors.label))
-                    }
-                }
-            }
-        }
+        if (open) GlassMenu(choices, choices.indexOf(value), dots, separatorAfter, onDismiss = { open = false; closedAt = android.os.SystemClock.uptimeMillis() }) { index -> open = false; onChoose(index) }
     }
 }
 
@@ -457,63 +457,18 @@ private fun Wheel(values: List<Int>, selected: Int, onPick: (Int) -> Unit) {
     }
 }
 
-/** An iOS action sheet: the choices in a card, "Abbrechen" below. */
+/** „Termin löschen“ asked at its button (card 2ee72a48): one red capsule, for a repeating event „Nur diesen“ / „Alle“.
+ *  Shared by the editor and the event details (card 1d71cdef). [occurrenceStart]: the tapped occurrence in a series. */
 @Composable
-fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, message: String? = null, onChoose: (Int) -> Unit) {
-    val colors = palette()
-    val card = if (colors.dark) Color(0xFF2C2C2E) else Color.White
-    // Its own edge-to-edge window: inside another dialog the system bars give no insets, and „Abbrechen“ slid
-    // under the gesture bar (Michelle 288c354d). The window dims the screen itself.
-    androidx.compose.ui.window.Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(
-        usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        // Measured where it matters (Michelle 288c354d, three tries with window flags and insets failed): where the
-        // „Abbrechen“ card ends on the screen, and where it should end – above the gesture zone of the app's own window
-        // (inside dialogs the insets read 0), 8 dp higher. The difference goes onto the bottom space.
-        val view = androidx.compose.ui.platform.LocalView.current
-        val density = androidx.compose.ui.platform.LocalDensity.current
-        val gestureFoot = remember { activityBottomInset(view.context) }
-        var lift by remember { mutableStateOf(0) }
-        Box(Modifier.fillMaxSize().clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = 10.dp + with(density) { lift.toDp() })) {
-                Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card)) {
-                    // The explanation above the choices, small and grey like iOS
-                    if (message != null) {
-                        BasicText(message, style = style(13f, 400, colors.secondary).copy(textAlign = TextAlign.Center),
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 14.dp))
-                        Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
-                    }
-                    choices.forEachIndexed { index, (label, destructive) ->
-                        if (index > 0) Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
-                        BasicText(label, style = style(19f, 400, if (destructive) colors.red else colors.system("blue")).copy(textAlign = TextAlign.Center),
-                            modifier = Modifier.fillMaxWidth().clickable { onChoose(index) }.padding(vertical = 17.dp))
-                    }
-                }
-                Spacer(Modifier.height(8.dp))
-                BasicText(tr("Abbrechen"), style = style(19f, 600, colors.red).copy(textAlign = TextAlign.Center),   // LiCal's accent, bold like the iOS calendar
-                    modifier = Modifier.fillMaxWidth().onGloballyPositioned { card ->
-                        val origin = IntArray(2).also { view.getLocationOnScreen(it) }
-                        val cardFoot = origin[1] + card.boundsInWindow().bottom.toInt()
-                        val wanted = screenHeight(view.context) - gestureFoot - with(density) { 8.dp.roundToPx() }
-                        val next = (lift + cardFoot - wanted).coerceIn(0, screenHeight(view.context) / 4)   // never more than a quarter
-                        if (kotlin.math.abs(next - lift) > 1) lift = next
-                    }.clip(RoundedCornerShape(14.dp)).background(card).clickable(onClick = onCancel).padding(vertical = 17.dp))
-            }
-        }
+fun DeleteBubble(store: Store, eventId: String, occurrenceStart: String?, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+    val series = store.event(eventId)
+    val repeating = series?.rrule != null && occurrenceStart != null
+    if (repeating) ConfirmBubble(tr("Dies ist ein wiederholter Termin. Was soll gelöscht werden?"),
+        listOf(tr("Nur diesen Termin löschen"), tr("Alle Termine löschen")), onDismiss) { index ->
+        if (index == 0) store.put(Editing.skipOccurrence(series!!, occurrenceStart!!)) else store.delete(eventId)
+        onDeleted()
+    } else ConfirmBubble(tr("Möchtest du diesen Termin wirklich löschen?"), listOf(tr("Termin löschen")), onDismiss) {
+        store.delete(eventId)
+        onDeleted()
     }
 }
-
-/** The bottom inset of the app's own (edge-to-edge) window: the larger of navigation bar and gesture zone. */
-private fun activityBottomInset(context: android.content.Context): Int {
-    var c: android.content.Context? = context
-    while (c is android.content.ContextWrapper && c !is android.app.Activity) c = c.baseContext
-    val insets = (c as? android.app.Activity)?.window?.decorView?.rootWindowInsets ?: return 0
-    val compat = androidx.core.view.WindowInsetsCompat.toWindowInsetsCompat(insets)
-    return maxOf(compat.getInsets(androidx.core.view.WindowInsetsCompat.Type.navigationBars()).bottom,
-        compat.getInsets(androidx.core.view.WindowInsetsCompat.Type.mandatorySystemGestures()).bottom)
-}
-
-/** The whole screen's height in pixels (status and navigation bars included). */
-private fun screenHeight(context: android.content.Context): Int =
-    if (android.os.Build.VERSION.SDK_INT >= 30)
-        context.getSystemService(android.view.WindowManager::class.java).currentWindowMetrics.bounds.height()
-    else context.resources.displayMetrics.heightPixels

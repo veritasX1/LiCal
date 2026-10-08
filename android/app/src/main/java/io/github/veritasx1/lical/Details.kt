@@ -26,7 +26,20 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.Dialog
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.border
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import io.github.veritasx1.lical.i18n.tr
 
 /** Web addresses, mail and phone links and the way back into LiMail/LiNotes – tappable in the notes (card 45400a07). */
@@ -47,26 +60,38 @@ fun linked(text: String, color: Color) = buildAnnotatedString {
 /**
  * A tapped event like on the iPhone (card 45400a07): first what it is – title, place, day and time, calendar, notes with
  * tappable links –, „Bearbeiten“ top right opens the editor. Before, a tap went straight into editing and the notes were cut.
+ * iOS 26 (card 1d71cdef, iPhone picture 14): a page of its own with glass capsules „‹ Mai“ and „Bearbeiten“, Kalender and
+ * Hinweis change right here in their pop-up menus, and „Termin löschen“ floats at the foot, asking at the capsule.
  */
 @Composable
 fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: () -> Unit) {
     val colors = palette()
-    val card = if (colors.dark) Color(0xFF2C2C2E) else Color.White
+    val card = if (colors.dark) Color(0xFF1C1C1E) else Color.White
     val start = Rules.parse(item.start)
     val end = Rules.parse(item.end)
-    val calendar = store.calendar(item.event.calendar)
-    Dialog(onDismissRequest = onClose, properties = androidx.compose.ui.window.DialogProperties(usePlatformDefaultWidth = false)) {
-        Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
-            .background(if (colors.dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)).padding(vertical = 14.dp)
-            .verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(tr("Fertig"), style = style(17f, 400, colors.red), modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(10.dp))
+    // The stored event (a series for a repeating one): what the menus change.
+    val stored = store.event(item.event.id) ?: item.event
+    var calendarId by remember(item) { mutableStateOf(stored.calendar) }
+    var alerts by remember(item) { mutableStateOf(if (item.event.id.startsWith(DEVICE)) stored.alerts else item.event.alerts) }
+    val calendar = store.calendar(calendarId)
+    val readOnly = store.isReadOnly(item.event.calendar)
+    var confirmDelete by remember(item) { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val notifications = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.RequestPermission()) { }
+    BackHandler(onBack = onClose)
+    Box(Modifier.fillMaxSize().background(if (colors.dark) Color.Black else Color(0xFFF2F2F7)).clickable(enabled = false) {}) {
+        Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                // Back to where the event was tapped, named by its month like the iPhone („‹ Mai“).
+                GlassCapsule(tr("Zurück"), onClose) {
+                    BackChevron(colors.label)
+                    BasicText(MONTHS[start.date.monthValue - 1], style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 6.dp))
+                }
                 Box(Modifier.weight(1f))
-                if (!store.isReadOnly(item.event.calendar)) BasicText(tr("Bearbeiten"), style = style(17f, 600, colors.red),
-                    modifier = Modifier.clip(CircleShape).clickable(onClick = onEdit).padding(10.dp))
+                if (!readOnly) GlassCapsule(tr("Bearbeiten"), onEdit) { BasicText(tr("Bearbeiten"), style = style(17f, 400, colors.label)) }
             }
-            Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(card)
-                .padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Column(Modifier.padding(horizontal = 32.dp, vertical = 12.dp)) {
                 BasicText(item.title.ifBlank { tr("Neuer Termin") }, style = style(22f, 700, colors.label))
                 if (item.event.location.isNotBlank()) BasicText(item.event.location, style = style(15f, 400, colors.secondary),
                     modifier = Modifier.padding(top = 2.dp))
@@ -76,20 +101,73 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
                     start.date == end.date -> tr("von {from} bis {to}", "from" to start.at.toLocalTime().toString(), "to" to end.at.toLocalTime().toString())
                     else -> tr("bis {day}, {to}", "day" to Dates.text(end.date, weekday = false), "to" to end.at.toLocalTime().toString())
                 }
-                BasicText(time, style = style(15f, 400, colors.secondary))
+                BasicText(time, style = style(15f, 400, colors.label))
             }
-            if (calendar != null) Row(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(card)
-                .padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(tr("Kalender"), style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
-                Box(Modifier.size(12.dp).clip(CircleShape).background(colors.system(calendar.color)))
-                BasicText(calendar.name, style = style(17f, 400, colors.secondary), modifier = Modifier.padding(start = 8.dp))
+            if (calendar != null) Cell(card) {
+                val choices = store.writableCalendars()
+                if (readOnly || choices.size < 2) Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
+                    BasicText(tr("Kalender"), style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
+                    Box(Modifier.size(12.dp).clip(CircleShape).background(colors.system(calendar.color)))
+                    BasicText(calendar.name, style = style(17f, 400, colors.secondary), modifier = Modifier.padding(start = 8.dp))
+                } else MenuRow(tr("Kalender"), calendar.name, choices.map { it.name }, dot = colors.system(calendar.color),
+                    dots = choices.map { colors.system(it.color) }) { index ->
+                    calendarId = choices[index].id
+                    store.event(item.event.id)?.let { store.put(it.copy(calendar = calendarId)) }
+                }
             }
-            if (item.event.notes.isNotBlank()) Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp))
-                .background(card).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                BasicText(tr("Notizen"), style = style(13f, 400, colors.secondary))
-                BasicText(linked(item.event.notes, colors.system("blue")), style = style(17f, 400, colors.label), modifier = Modifier.padding(top = 4.dp))
+            if (!readOnly) Cell(card) {
+                val options = Alerts.choices(item.allDay).filter { !calendarId.startsWith(DEVICE) || it.first >= 0 }
+                val labels = listOf("Keiner") + options.map { it.second }
+                MenuRow(tr("Hinweis"), Alerts.label(alerts.getOrNull(0), item.allDay), labels, separatorAfter = setOf(0)) { index ->
+                    val chosen = if (index == 0) null else options[index - 1].first
+                    val next = if (chosen == null) emptyList() else listOf(chosen) + alerts.drop(1)
+                    store.event(item.event.id)?.let { store.put(Alerts.setAlerts(it, next)) }
+                    alerts = next.filterNotNull()
+                    if (chosen != null && !calendarId.startsWith(DEVICE) && !Reminders.mayNotify(context) && android.os.Build.VERSION.SDK_INT >= 33)
+                        notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                }
             }
-            Box(Modifier.height(8.dp))
+            if (item.event.notes.isNotBlank()) Cell(card) {
+                Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+                    BasicText(tr("Notizen"), style = style(13f, 400, colors.secondary))
+                    BasicText(linked(item.event.notes, colors.system("blue")), style = style(17f, 400, colors.label), modifier = Modifier.padding(top = 4.dp))
+                }
+            }
+            // Room so the floating capsule never covers the last cell.
+            Box(Modifier.height(110.dp))
         }
+        if (!readOnly) Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp)) {
+            GlassCapsule(tr("Termin löschen"), { confirmDelete = true }) {
+                BasicText(tr("Termin löschen"), style = style(17f, 400, colors.red), modifier = Modifier.padding(horizontal = 10.dp))
+            }
+            if (confirmDelete) DeleteBubble(store, item.event.id, Rules.forEditing(item).start, onDismiss = { confirmDelete = false }) { onClose() }
+        }
+    }
+}
+
+/** A cell of the details page, rounded like iOS 26's. */
+@Composable
+private fun Cell(background: Color, content: @Composable () -> Unit) {
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(background)) { content() }
+}
+
+/** A floating glass capsule (iOS 26 bar buttons): light, a soft shadow, 44 dp high. */
+@Composable
+private fun GlassCapsule(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    val colors = palette()
+    Row(Modifier.height(44.dp).shadow(10.dp, CircleShape, ambientColor = Color(0x22000000), spotColor = Color(0x22000000)).clip(CircleShape)
+        .background(if (colors.dark) Color(0xFF2C2C2E) else Color(0xFFFBFBFD)).border(0.5.dp, colors.glassBorder, CircleShape)
+        .clickable(onClick = onClick).semantics { contentDescription = description }.padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically) { content() }
+}
+
+/** The back arrow, drawn (no „‹“ character, Li-Gestaltung). */
+@Composable
+private fun BackChevron(color: Color) {
+    androidx.compose.foundation.Canvas(Modifier.size(width = 12.dp, height = 20.dp)) {
+        val path = androidx.compose.ui.graphics.Path().apply { moveTo(size.width * 0.85f, size.height * 0.08f); lineTo(size.width * 0.15f, size.height * 0.5f)
+            lineTo(size.width * 0.85f, size.height * 0.92f) }
+        drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(2.4.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round,
+            join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }

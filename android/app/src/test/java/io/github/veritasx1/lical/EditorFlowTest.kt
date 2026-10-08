@@ -148,7 +148,7 @@ class EditorFlowTest {
         assertTrue(compose.onAllNodesWithText("ganztägig").fetchSemanticsNodes().size >= 2)   // day view and details
         compose.onNodeWithText("Abwesenheit").assertDoesNotExist()
         shot("feiertag")
-        compose.onNodeWithText("Fertig").performClick()
+        compose.onNodeWithContentDescription("Zurück").performClick()
         // Bundesland: Allerheiligen only with one that has it.
         assertTrue(store.occurrences(LocalDate.of(2026, 11, 1), LocalDate.of(2026, 11, 2)).isEmpty())
         store.setHolidays(store.holidays.copy(state = "NW"))

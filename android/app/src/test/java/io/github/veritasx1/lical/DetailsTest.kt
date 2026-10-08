@@ -1,7 +1,12 @@
 package io.github.veritasx1.lical
 
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onAllNodesWithText
+import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performClick
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import org.junit.Assert.assertEquals
@@ -40,5 +45,53 @@ class DetailsTest {
         assertEquals(listOf("limail://message/abc123%40paket.example"), links)
         compose.onNodeWithText("Bearbeiten").performClick()
         assertTrue(compose.onNodeWithText("Termin bearbeiten").fetchSemanticsNode() != null)
+    }
+
+    /** iOS 26 (cards 1d71cdef, b61c1670, 2ee72a48): the calendar changes right in the details' pop-up menu, „Termin löschen“
+     *  floats at the foot and asks at the capsule – one red capsule, a tap next to it changes nothing. */
+    @Test
+    fun detailsChangeAndDelete() {
+        val day = LocalDate.of(2026, 10, 8)
+        val store = Store(null).apply {
+            events.add(Event(id = "z1", calendar = "privat", title = "Zahnarzt", allDay = false, start = "2026-10-08T10:00", end = "2026-10-08T11:00"))
+        }
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
+        compose.onNodeWithText("Zahnarzt").performClick()
+        compose.onNodeWithContentDescription("Zurück").assertExists()
+        compose.onAllNodesWithText("Oktober").onLast().assertExists()   // „‹ Oktober“: back, named by the month
+        compose.onAllNodesWithText("Kalender").onLast().performClick()   // the details' row (the toolbar has one too)
+        compose.waitForIdle()
+        if (out != null) captureScreenRoboImage("$out/details-menue-kalender.png")
+        compose.onNodeWithText("Familie").performClick()
+        assertEquals("familie", store.events.single().calendar)
+        compose.onNodeWithContentDescription("Termin löschen").performClick()
+        compose.waitForIdle()
+        if (out != null) captureScreenRoboImage("$out/details-loeschen-blase.png")
+        compose.onNodeWithText("Möchtest du diesen Termin wirklich löschen?").assertExists()
+        compose.onNodeWithText("Abbrechen").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Möchtest du diesen Termin wirklich löschen? Termin löschen").performClick()
+        compose.waitForIdle()
+        assertTrue(store.events.isEmpty())
+    }
+
+    /** Card a7ca4e69: „Neu“, ✓ grey and without effect until there is a title; ✕ after typing asks at ✕ (2ee72a48). */
+    @Test
+    fun newEventHeaderAndDiscard() {
+        val day = LocalDate.of(2026, 10, 8)
+        val store = Store(null)
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
+        compose.onNodeWithContentDescription("Neuer Termin").performClick()
+        compose.onNodeWithText("Neu").assertExists()
+        compose.onNodeWithContentDescription("Sichern").assertIsNotEnabled()
+        if (out != null) captureScreenRoboImage("$out/neu-leer.png")
+        compose.onNodeWithContentDescription("Titel").performTextReplacement("Probe")
+        compose.onNodeWithContentDescription("Abbrechen").performClick()
+        compose.waitForIdle()
+        if (out != null) captureScreenRoboImage("$out/neu-verwerfen-blase.png")
+        compose.onNodeWithText("Soll dieser neue Termin wirklich gelöscht werden?").assertExists()
+        compose.onNodeWithText("Änderungen verwerfen").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("Neu").assertDoesNotExist()
+        assertTrue(store.events.isEmpty())
     }
 }
