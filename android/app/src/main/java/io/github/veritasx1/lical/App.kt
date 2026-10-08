@@ -271,12 +271,12 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                 val writable = store.writableCalendars()
                 val chosen = store.calendar(store.defaultCalendar())
                 var zones by remember { mutableStateOf(Settings.timeZones) }
-                BasicText("EINSTELLUNGEN", style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, top = 14.dp, bottom = 6.dp))
+                BasicText(tr("Einstellungen").uppercase(), style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, top = 14.dp, bottom = 6.dp))
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
                     Row(Modifier.fillMaxWidth().clickable { defaultOpen = !defaultOpen }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
                         // The label stays on one line; a long name (an e-mail address) is shortened with "…".
-                        BasicText("Standardkalender", style = style(17f, 400, colors.label), maxLines = 1, softWrap = false)
+                        BasicText(tr("Standardkalender"), style = style(17f, 400, colors.label), maxLines = 1, softWrap = false)
                         BasicText(chosen?.name ?: "", style = style(17f, 400, colors.secondary).copy(textAlign = TextAlign.End), maxLines = 1,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
                         UpDownChevron(colors.secondary)
@@ -302,7 +302,9 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                 val i18n = io.github.veritasx1.lical.i18n.I18n
                 var language by remember { mutableStateOf(i18n.chosen) }
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
-                    (listOf<String?>(null) + i18n.LANGUAGES.keys).forEach { code ->
+                    (listOf<String?>(null) + i18n.LANGUAGES.keys).forEachIndexed { index, code ->
+                        // Separator inset like every grouped list (Michelle 16e05d3c)
+                        if (index > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
                         Row(Modifier.fillMaxWidth().clickable { i18n.chosen = code; language = code }.padding(horizontal = 16.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically) {
                             BasicText(code?.let { i18n.LANGUAGES[it] } ?: tr("Wie das System"),   // same words as Ubuntu and LiMail (b895f806)
@@ -349,7 +351,7 @@ private fun HolidaysGroup(store: Store, card: Color) {
     val colors = palette()
     val info = store.holidayInfo()
     var open by remember { mutableStateOf(false) }
-    BasicText("ANDERE", style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, top = 14.dp, bottom = 6.dp))
+    BasicText(tr("Andere").uppercase(), style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, top = 14.dp, bottom = 6.dp))
     Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
         Row(Modifier.fillMaxWidth().clickable { store.setVisible(Holidays.CALENDAR, !info.visible) }.padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically) {

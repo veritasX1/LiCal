@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.mandatorySystemGestures
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -464,7 +465,11 @@ fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, mess
     androidx.compose.ui.window.Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
         Box(Modifier.fillMaxSize().clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
-            Column(Modifier.windowInsetsPadding(WindowInsets.navigationBars).padding(10.dp)) {
+            // Bottom: the larger of navigation bar and gesture zone – with the gesture hint hidden the bar reports 0 px,
+            // the gesture zone still 80 px (Michelle 288c354d), as LiMail's drafts sheet does
+            val density = androidx.compose.ui.platform.LocalDensity.current
+            val bottom = with(density) { maxOf(WindowInsets.navigationBars.getBottom(this), WindowInsets.mandatorySystemGestures.getBottom(this)).toDp() }
+            Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottom + 8.dp)) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card)) {
                     // The explanation above the choices, small and grey like iOS
                     if (message != null) {

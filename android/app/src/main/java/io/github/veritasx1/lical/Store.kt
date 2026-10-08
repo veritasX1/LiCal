@@ -16,7 +16,7 @@ data class CalendarInfo(val id: String, val name: String, val color: String, val
 
 /** The computed holiday calendar (card 7a9187d6): read-only, kept apart from the own calendars.
  *  chosen: switched on or off by hand – until then it stays hidden while a phone holiday calendar shows. */
-data class HolidaySettings(val name: String = tr("Feiertage"), val color: String = "purple", val visible: Boolean = true,
+data class HolidaySettings(val name: String = "Feiertage", val color: String = "purple", val visible: Boolean = true,
                            val state: String = "", val chosen: Boolean = false)
 
 /** Calendars and events on this phone: one JSON file in the app's private folder, the same format as
@@ -38,7 +38,7 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
             data.optJSONArray("calendars")?.let { array -> calendars = (0 until array.length()).map { calendarFrom(array.getJSONObject(it)) }.toMutableList() }
             data.optJSONArray("events")?.let { array -> events = (0 until array.length()).map { eventFrom(array.getJSONObject(it)) }.toMutableList() }
             data.optJSONObject("holidays")?.let { json ->
-                holidays = HolidaySettings(json.optString("name", tr("Feiertage")), json.optString("color", "purple"), json.optBoolean("visible", true),
+                holidays = HolidaySettings(json.optString("name", "Feiertage").let { if (it == tr("Feiertage")) "Feiertage" else it }, json.optString("color", "purple"), json.optBoolean("visible", true),
                     json.optString("state"), json.optBoolean("chosen"))
             }
         }
@@ -81,7 +81,8 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
 
     fun holidaysShown() = holidays.visible && (holidays.chosen || !phoneHolidaysShown())
 
-    fun holidayInfo() = CalendarInfo(Holidays.CALENDAR, holidays.name, holidays.color, holidaysShown())
+    // The stored default name was written in the language of that day – show it in today's (Michelle 16e05d3c)
+    fun holidayInfo() = CalendarInfo(Holidays.CALENDAR, if (holidays.name == "Feiertage") tr("Feiertage") else holidays.name, holidays.color, holidaysShown())
 
     fun setHolidays(settings: HolidaySettings) {
         holidays = settings

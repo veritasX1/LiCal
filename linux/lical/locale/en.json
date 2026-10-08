@@ -285,5 +285,6 @@
  "Liste": "List",
  "Ab": "From",
  "Monate": "Months",
- "Alle Termine in diesem Kalender werden gelöscht.": "All events in this calendar will be deleted."
+ "Alle Termine in diesem Kalender werden gelöscht.": "All events in this calendar will be deleted.",
+ "Standardkalender": "Default Calendar"
 }
