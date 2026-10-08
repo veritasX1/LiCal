@@ -155,6 +155,12 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 }
                 Spacer(Modifier.height(18.dp))
                 Group(groupBackground, lock) {
+                    // Ganztägig first, then Beginn and Ende – the iPhone's order (Richard, picture 07).
+                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+                        BasicText(tr("Ganztägig"), style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
+                        IosSwitch(draft.allDay) { on -> draft = Editing.setAllDay(draft, on); picker = Picker.None }
+                    }
+                    Divider(colors)
                     val start = Rules.parse(draft.start)
                     val endDay = Editing.lastDay(draft)
                     val endTime = Rules.parse(draft.end).at.toLocalTime()
@@ -179,11 +185,6 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                     AnimatedVisibility(picker == Picker.EndTime) {
                         val end = Rules.parse(draft.end).at
                         TimeWheel(end.hour, end.minute) { h, m -> draft = Editing.setEnd(draft, Moment(end.toLocalDate().atTime(h, m), true)) }
-                    }
-                    Divider(colors)
-                    Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                        BasicText(tr("Ganztägig"), style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
-                        IosSwitch(draft.allDay) { on -> draft = Editing.setAllDay(draft, on); picker = Picker.None }
                     }
                     // Time zone (card 7a9187d6): with "Zeitzonen-Unterstützung" or when the event has one; the clock time stays.
                     if (!draft.allDay && (Settings.timeZones || draft.tz != null)) {
@@ -239,7 +240,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 Spacer(Modifier.height(18.dp))
                 Group(groupBackground, lock) {
                     val options = Alerts.choices(draft.allDay).filter { !draft.calendar.startsWith(DEVICE) || it.first >= 0 }
-                    val labels = listOf("Keiner") + options.map { it.second }
+                    val labels = listOf(tr("Ohne")) + options.map { it.second }
                     fun choose(slot: Int, index: Int) {
                         val chosen = if (index == 0) null else options[index - 1].first
                         val current = draft.alerts.map<Int, Int?> { it }.toMutableList().apply { while (size < 2) add(null) }

@@ -230,7 +230,7 @@ class Inspector(Gtk.Popover):
             widget.set_visible((not all_day and (bool(tz) or settings.get("timeZones"))) or not self.first_shown)
         self.zone.set_selected(self.zone_names.index(tz) if tz in self.zone_names else 0)
         chosen = event.get("alerts") or []
-        options = [(None, "Keiner")] + list(alerts.choices(all_day))
+        options = [(None, _("Ohne"))] + list(alerts.choices(all_day))
         for minutes in chosen:  # a value from elsewhere keeps its own entry
             if minutes not in [value for value, _label in options]:
                 options.append((minutes, alerts.label(minutes, all_day)))

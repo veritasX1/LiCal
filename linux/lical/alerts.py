@@ -47,7 +47,7 @@ def choices(all_day):
 def label(minutes, all_day):
     """"15 Minuten vorher"; a value from elsewhere (a phone calendar) in the same words."""
     if minutes is None:
-        return "Keiner"
+        return _("Ohne")
     for value, text in choices(all_day):
         if value == minutes:
             return text
@@ -70,7 +70,7 @@ def label(minutes, all_day):
 
 
 def set_alerts(event, alerts):
-    """Set the alerts (None entries are "Keiner"); at most two, no doubles, in the given order."""
+    """Set the alerts (None entries are "Ohne"); at most two, no doubles, in the given order."""
     clean = []
     for minutes in alerts:
         if minutes is not None and minutes not in clean:

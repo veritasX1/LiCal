@@ -25,7 +25,7 @@ object Alerts {
     fun choices(allDay: Boolean) = if (allDay) ALL_DAY else TIMED
 
     fun label(minutes: Int?, allDay: Boolean): String {
-        if (minutes == null) return "Keiner"
+        if (minutes == null) return tr("Ohne")
         choices(allDay).firstOrNull { it.first == minutes }?.let { return it.second }
         if (allDay) {  // counted from midnight of the first day
             val (whenText, clock) = if (minutes <= 0) tr("Am Tag des Ereignisses") to -minutes else {
@@ -43,7 +43,7 @@ object Alerts {
         }
     }
 
-    /** Set the alerts (null entries are "Keiner"); at most two, no doubles, in the given order. */
+    /** Set the alerts (null entries are "Ohne"); at most two, no doubles, in the given order. */
     fun setAlerts(event: Event, alerts: List<Int?>): Event = event.copy(alerts = alerts.filterNotNull().distinct().take(MOST))
 
     /** The alerts that ring after `after` up to and including `until`, by time. */

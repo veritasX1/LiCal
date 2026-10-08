@@ -98,10 +98,14 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
                 BasicText(Dates.text(start.date), style = style(15f, 400, colors.label), modifier = Modifier.padding(top = 10.dp))
                 val time = when {
                     item.allDay -> tr("ganztägig")
-                    start.date == end.date -> tr("von {from} bis {to}", "from" to start.at.toLocalTime().toString(), "to" to end.at.toLocalTime().toString())
+                    start.date == end.date -> "${start.at.toLocalTime()} – ${end.at.toLocalTime()}"   // „16:00 – 17:00“ like iOS
                     else -> tr("bis {day}, {to}", "day" to Dates.text(end.date, weekday = false), "to" to end.at.toLocalTime().toString())
                 }
                 BasicText(time, style = style(15f, 400, colors.label))
+            }
+            // The day around the event like the iPhone (card 9ce07a9f, picture 14): an hour before to an hour after.
+            if (!item.allDay && start.date == end.date) Cell(card) {
+                DayStrip(start.at.toLocalTime(), end.at.toLocalTime(), item.title, colors.system(calendar?.color ?: "blue"))
             }
             if (calendar != null) Cell(card) {
                 val choices = store.writableCalendars()
@@ -117,7 +121,7 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
             }
             if (!readOnly) Cell(card) {
                 val options = Alerts.choices(item.allDay).filter { !calendarId.startsWith(DEVICE) || it.first >= 0 }
-                val labels = listOf("Keiner") + options.map { it.second }
+                val labels = listOf(tr("Ohne")) + options.map { it.second }
                 MenuRow(tr("Hinweis"), Alerts.label(alerts.getOrNull(0), item.allDay), labels, separatorAfter = setOf(0)) { index ->
                     val chosen = if (index == 0) null else options[index - 1].first
                     val next = if (chosen == null) emptyList() else listOf(chosen) + alerts.drop(1)
@@ -127,6 +131,9 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
                         notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
+            // Like the editor: a change here is a change of the whole series (Richard d03d3c6).
+            if (!readOnly && stored.rrule != null) BasicText(tr("Änderungen gelten für alle Termine dieser Serie."),
+                style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 2.dp, bottom = 6.dp))
             if (item.event.notes.isNotBlank()) Cell(card) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
                     BasicText(tr("Notizen"), style = style(13f, 400, colors.secondary))
@@ -141,6 +148,31 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
                 BasicText(tr("Termin löschen"), style = style(17f, 400, colors.red), modifier = Modifier.padding(horizontal = 10.dp))
             }
             if (confirmDelete) DeleteBubble(store, item.event.id, Rules.forEditing(item).start, onDismiss = { confirmDelete = false }) { onClose() }
+        }
+    }
+}
+
+/** A small day view: the hours from one before the start to one after the end, the event as a block in its calendar's color. */
+@Composable
+private fun DayStrip(from: java.time.LocalTime, to: java.time.LocalTime, title: String, color: Color) {
+    val colors = palette()
+    val first = maxOf(0, from.hour - 1)
+    val last = minOf(24, (if (to.minute > 0) to.hour + 1 else to.hour) + 1)
+    val hour = 36.dp
+    val top = 18.dp   // room for the first hour's label above its line
+    fun at(minutes: Int) = top + hour * ((minutes - first * 60) / 60f)
+    Box(Modifier.fillMaxWidth().height(top * 2 + hour * (last - first)).padding(horizontal = 16.dp)) {
+        for (h in first..last) {
+            Row(Modifier.padding(top = at(h * 60) - 9.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                BasicText("%02d:00".format(h % 24), style = style(13f, 400, colors.secondary, tabular = true), modifier = Modifier.size(width = 52.dp, height = 18.dp))
+                Box(Modifier.weight(1f).height(0.5.dp).background(colors.separator))
+            }
+        }
+        val startMin = from.hour * 60 + from.minute
+        val endMin = maxOf(startMin + 15, if (to == java.time.LocalTime.MIDNIGHT) 24 * 60 else to.hour * 60 + to.minute)
+        Box(Modifier.padding(start = 56.dp, top = at(startMin)).fillMaxWidth().height(at(endMin) - at(startMin))
+            .clip(RoundedCornerShape(6.dp)).background(color.copy(alpha = 0.85f)).padding(horizontal = 8.dp, vertical = 4.dp)) {
+            BasicText(title.ifBlank { tr("Neuer Termin") }, style = style(13f, 600, Color.White), maxLines = 1)
         }
     }
 }

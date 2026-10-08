@@ -256,7 +256,7 @@ class Test(app_module.Application):
         assert next(e for e in store.events if e["id"] == "al1")["alerts"] == [15, 1440]
         if SHOTS:
             shot(inspector, "inspektor-hinweise.png")
-        first.set_selected(0)  # "Keiner": the second goes too
+        first.set_selected(0)  # "Ohne": the second goes too
         assert "alerts" not in next(e for e in store.events if e["id"] == "al1")
         first.set_selected(labels.index("5 Minuten vorher"))
         inspector.all_day.set_active(True)

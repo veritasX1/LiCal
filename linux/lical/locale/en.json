@@ -291,5 +291,6 @@
  "Soll dieser neue Termin wirklich gelöscht werden?": "Are you sure you want to delete this new event?",
  "Möchtest du die Änderungen an diesem Termin wirklich verwerfen?": "Are you sure you want to discard your changes to this event?",
  "Dies ist ein wiederholter Termin. Was soll gelöscht werden?": "This is a repeating event. What should be deleted?",
- "Möchtest du diesen Termin wirklich löschen?": "Are you sure you want to delete this event?"
+ "Möchtest du diesen Termin wirklich löschen?": "Are you sure you want to delete this event?",
+ "Ohne": "None"
 }
