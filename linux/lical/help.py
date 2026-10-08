@@ -8,7 +8,7 @@ import gi
 
 gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
-from gi.repository import Adw, Gtk
+from gi.repository import Adw, GLib, Gtk
 
 from .i18n import _
 
@@ -52,11 +52,29 @@ def show_help(parent):
     return dialog
 
 
+def load_licenses():
+    """shared/lizenzen/lizenzen.json (tools/lizenzen.py), next to the code when installed."""
+    here = Path(__file__).resolve().parent
+    for path in (here.parents[1] / "shared" / "lizenzen" / "lizenzen.json", here / "lizenzen.json"):
+        if path.exists():
+            return json.loads(path.read_text(encoding="utf-8"))
+    return None
+
+
 def show_about(parent, version):
     about = Adw.AboutDialog(application_name="LiCal", application_icon="io.github.veritasx1.LiCal", version=version,
                             developer_name="LiSoftware", license_type=Gtk.License.GPL_3_0,
                             comments=_("Ein Kalender nach dem Vorbild von Apples Kalender – ohne Konto, ohne Werbung, ohne Datensammlung."),
-                            website="https://lisoftware.de/lical/")
+                            website="https://lisoftware.de/lical/", issue_url="https://github.com/veritasX1/LiCal/issues")
     about.set_copyright("© 2026 LiSoftware")
+    # Rechtliches (card 29746c85, wie LiMail): was LiCal mitliefert und unter Ubuntu nutzt – aus shared/lizenzen
+    data = load_licenses()
+    if data:
+        texts = data["texts"]
+        for lib in data["ubuntu"]:
+            if lib["text"] and texts.get(lib["text"], "").strip():
+                about.add_legal_section(lib["name"], f"{lib['version']} · {lib['license']}", Gtk.License.CUSTOM, GLib.markup_escape_text(texts[lib["text"]]))
+            else:
+                about.add_legal_section(lib["name"], f"{lib['version']} · {lib['license']}", Gtk.License.UNKNOWN, None)
     about.present(parent)
     return about
