@@ -70,6 +70,8 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
         }
         // A tap shows the event first (Apple; card 45400a07) – „Bearbeiten“ there opens the editor.
         var showing by remember { mutableStateOf<Occurrence?>(null) }
+        // The search (card cf07ab69, 1): a page of its own; a hit opens the details above it, back returns to the hits.
+        var searching by remember { mutableStateOf(false) }
         fun edit(item: Occurrence) {
             // A phone calendar's occurrence carries no alerts: take them from the stored event.
             val alerts = if (item.event.id.startsWith(DEVICE)) store.event(item.event.id)?.alerts ?: emptyList() else item.event.alerts
@@ -89,6 +91,10 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                     Screen.Year -> Spacer(Modifier.size(1.dp))
                 }
                 Spacer(Modifier.weight(1f))
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable { searching = true }
+                    .semantics { contentDescription = tr("Suchen") }, contentAlignment = Alignment.Center) {
+                    GlyphIcon(Glyph.Search, colors.red, 24.dp)
+                }
                 if (screen == Screen.Month) Box(Modifier.size(44.dp).clip(RoundedCornerShape(10.dp))
                     .background(if (mode == MonthMode.Details) colors.red else Color.Transparent).clickable { modeMenu = true }
                     .semantics { contentDescription = tr("Monatsansicht wählen") }, contentAlignment = Alignment.Center) {
@@ -147,6 +153,7 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                 Settings.monthMode = chosen
                 modeMenu = false
             }
+            if (searching) SearchScreen(store, onOpen = { showing = it }) { searching = false }
             showing?.let { item -> EventDetails(store, item, onEdit = { showing = null; edit(item) }) { showing = null } }
             editing?.let { request ->
                 EditorSheet(store, request) { saved ->

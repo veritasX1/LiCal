@@ -126,6 +126,27 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
         return (own + device.occurrences(start, end, phone)).sortedWith(Rules.ORDER)
     }
 
+    /** The search (Android's was missing, card cf07ab69 1; twin of the Ubuntu window's): events whose title, place or note
+     *  contain every word, each once – at its next occurrence from [today], else its last one; coming ones first. The
+     *  phone's calendars are searched two years back and three ahead. */
+    fun search(text: String, today: LocalDate = LocalDate.now()): List<Occurrence> {
+        val words = text.lowercase().split(Regex("\\s+")).filter { it.isNotEmpty() }
+        if (words.isEmpty()) return emptyList()
+        fun matches(event: Event) = "${event.title} ${event.location} ${event.notes}".lowercase().let { hay -> words.all { it in hay } }
+        val shown = calendars.filter { it.visible }.map { it.id }.toSet()
+        val hits = mutableListOf<Occurrence>()
+        for (event in events.filter { it.calendar in shown && matches(it) }) {
+            (Rules.occurrences(listOf(event), today, today.plusDays(3 * 365L)).firstOrNull()
+                ?: Rules.occurrences(listOf(event), Rules.parse(event.start).date, today).lastOrNull())?.let { hits.add(it) }
+        }
+        val phone = deviceCalendars.filter { DEVICE + it.id !in Settings.hiddenDevice }.map { it.id }.toSet()
+        if (phone.isNotEmpty() && device != null) {
+            val found = device.occurrences(today.minusYears(2), today.plusYears(3), phone).filter { matches(it.event) }.groupBy { it.event.id }
+            for ((_, list) in found) hits.add(list.firstOrNull { !Rules.daysCovered(it).first.isBefore(today) } ?: list.last())
+        }
+        return hits.sortedWith(compareBy<Occurrence> { Rules.daysCovered(it).first.isBefore(today) }.then(Rules.ORDER))
+    }
+
     fun replaceAll(newEvents: List<Event>) {
         events = newEvents.toMutableList()
         save()
