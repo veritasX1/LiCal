@@ -40,6 +40,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -464,21 +465,18 @@ fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, mess
     // under the gesture bar (Michelle 288c354d). The window dims the screen itself.
     androidx.compose.ui.window.Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        // The dialog window starts below the status bar but is as tall as the screen, so its foot lay ~126 px below the
-        // screen's edge (Michelle 288c354d). Laid out over the whole screen from the top, the insets below are true.
+        // The dialog window starts below the status bar (frame 126…2400) while its content is laid out as tall as the
+        // screen, so the content's foot is cut off by that much (Michelle 288c354d). Measured, not assumed: whatever the
+        // content is taller than the window goes onto the bottom space.
         val dialogView = androidx.compose.ui.platform.LocalView.current
-        androidx.compose.runtime.SideEffect {
-            (dialogView.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.apply {
-                setLayout(android.view.ViewGroup.LayoutParams.MATCH_PARENT, android.view.ViewGroup.LayoutParams.MATCH_PARENT)
-                addFlags(android.view.WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS)
-            }
-        }
-        Box(Modifier.fillMaxSize().clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
+        var overhang by remember { mutableStateOf(0) }
+        Box(Modifier.fillMaxSize().onSizeChanged { overhang = maxOf(0, it.height - dialogView.rootView.height) }
+            .clickable(onClick = onCancel), contentAlignment = Alignment.BottomCenter) {
             // Bottom: the larger of navigation bar and gesture zone – with the gesture hint hidden the bar reports 0 px,
             // the gesture zone still 80 px (Michelle 288c354d), as LiMail's drafts sheet does
             val density = androidx.compose.ui.platform.LocalDensity.current
             val bottom = with(density) { maxOf(WindowInsets.navigationBars.getBottom(this), WindowInsets.mandatorySystemGestures.getBottom(this)).toDp() }
-            Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottom + 8.dp)) {
+            Column(Modifier.padding(start = 10.dp, end = 10.dp, top = 10.dp, bottom = bottom + 8.dp + with(density) { overhang.toDp() })) {
                 Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(card)) {
                     // The explanation above the choices, small and grey like iOS
                     if (message != null) {
