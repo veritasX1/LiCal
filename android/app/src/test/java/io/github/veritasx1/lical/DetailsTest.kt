@@ -94,4 +94,19 @@ class DetailsTest {
         compose.onNodeWithText("Neu").assertDoesNotExist()
         assertTrue(store.events.isEmpty())
     }
+
+    /** Card b869e922: an unreadable calendar file – the notice sits under the bar (nothing covered), ＋ is grey and off. */
+    @Test
+    fun unreadableNoticeUnderTheBar() {
+        val folder = kotlin.io.path.createTempDirectory("lical").toFile()
+        val plain = java.io.File(folder, "kalender.json").apply { writeText("""{"version":1,"events":[]}""") }
+        Store(plain)   // sealed with this process' key
+        val store = Store(plain, sealer = Sealer.withKey(ByteArray(32) { 7 }))
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Month, startDay = LocalDate.of(2026, 10, 8)) }
+        compose.onNodeWithText("Die Kalenderdatei lässt sich nicht öffnen", substring = true).assertExists()
+        compose.onNodeWithContentDescription("Neuer Termin").assertIsNotEnabled()
+        compose.onNodeWithContentDescription("Monatsansicht wählen").assertExists()
+        compose.waitForIdle()
+        if (out != null) captureScreenRoboImage("$out/unlesbar-hinweis.png")
+    }
 }

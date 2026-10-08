@@ -39,7 +39,6 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.zIndex
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -96,12 +95,16 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                     GlyphIcon(if (mode == MonthMode.Details) Glyph.List else if (mode == MonthMode.Stacked) Glyph.Stacked else Glyph.Compact,
                         if (mode == MonthMode.Details) Color.White else colors.red, 24.dp)
                 }
-                Box(Modifier.size(44.dp).clip(CircleShape).clickable {
+                // Greyed while the calendar file cannot be opened – a new event could not be kept (Michelle b869e922).
+                Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !store.unreadable) {
                     create(if (screen == Screen.Month && YearMonth.from(day) != visibleMonth) visibleMonth.atDay(1) else day)
                 }.semantics { contentDescription = tr("Neuer Termin") }, contentAlignment = Alignment.Center) {
-                    GlyphIcon(Glyph.Plus, colors.red, 24.dp)
+                    GlyphIcon(Glyph.Plus, if (store.unreadable) colors.tertiary else colors.red, 24.dp)
                 }
             }
+            // The calendar file could not be opened (card 401b90b4): said plainly under the bar (b869e922), nothing is saved over it.
+            if (store.unreadable) BasicText(tr("Die Kalenderdatei lässt sich nicht öffnen. LiCal lässt sie unverändert und speichert keine Änderungen."),
+                style = style(13f, 400, Color.White), modifier = Modifier.fillMaxWidth().background(colors.red).padding(horizontal = 16.dp, vertical = 8.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.fillMaxSize()) {
                     when (screen) {
@@ -138,10 +141,6 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
             }
         }
         Box(Modifier.fillMaxSize()) {
-            // The calendar file could not be opened (card 401b90b4): said plainly, on top of everything; nothing is saved over it.
-            if (store.unreadable) BasicText(tr("Die Kalenderdatei lässt sich nicht öffnen. LiCal lässt sie unverändert und speichert keine Änderungen."),
-                style = style(13f, 400, Color.White), modifier = Modifier.zIndex(10f).fillMaxWidth().background(colors.red)
-                    .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.statusBars).padding(horizontal = 16.dp, vertical = 8.dp))
             if (calendarsOpen) CalendarsSheet(store) { calendarsOpen = false }
             if (modeMenu) ModeMenu(mode, onClose = { modeMenu = false }) { chosen ->
                 mode = chosen
