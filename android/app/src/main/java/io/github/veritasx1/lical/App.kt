@@ -311,6 +311,22 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                 }
                 BasicText(tr("Die Sprache wechselt beim nächsten Start von LiCal."), style = style(13f, 400, colors.secondary),
                     modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp))
+                // Hilfe and Über LiCal like LiMail (card d38290c7)
+                var helpOpen by remember { mutableStateOf(false) }
+                var aboutOpen by remember { mutableStateOf(false) }
+                Spacer(Modifier.height(16.dp))
+                Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
+                    listOf(tr("Hilfe") to { helpOpen = true }, tr("Über LiCal") to { aboutOpen = true }).forEachIndexed { i, (name, open) ->
+                        if (i > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
+                        Row(Modifier.fillMaxWidth().clickable(onClick = open).padding(horizontal = 16.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically) {
+                            BasicText(name, style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
+                            BasicText("›", style = style(20f, 400, colors.tertiary))
+                        }
+                    }
+                }
+                if (helpOpen) HelpScreen { helpOpen = false }
+                if (aboutOpen) AboutScreen { aboutOpen = false }
                 if (!store.devicePermitted()) {
                     Column(Modifier.padding(16.dp).clip(RoundedCornerShape(12.dp)).background(card).clickable {
                         permission.launch(arrayOf(android.Manifest.permission.READ_CALENDAR, android.Manifest.permission.WRITE_CALENDAR))

@@ -36,7 +36,14 @@ android {
     }
 
     buildTypes {
+        // A test build next to Olaf's everyday calendar, never in place of it (Michelle 08.10.): own package and name.
+        debug {
+            applicationIdSuffix = ".debug"
+            versionNameSuffix = "-debug"
+            manifestPlaceholders["appLabel"] = "LiCal Test"
+        }
         release {
+            manifestPlaceholders["appLabel"] = "LiCal"
             signingConfig = if (keystoreProperties.isNotEmpty()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
@@ -79,7 +86,13 @@ val copyLocale by tasks.registering(Sync::class) {
     into(layout.buildDirectory.dir("generated/locale/locale"))
 }
 android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/locale"))
-tasks.named("preBuild") { dependsOn(copyLocale) }
+// Hilfe (card d38290c7): the same texts as Ubuntu, from shared/hilfe.
+val copyHelp by tasks.registering(Sync::class) {
+    from(rootProject.file("../shared/hilfe")) { include("hilfe.json") }
+    into(layout.buildDirectory.dir("generated/help"))
+}
+android.sourceSets["main"].assets.srcDir(layout.buildDirectory.dir("generated/help"))
+tasks.named("preBuild") { dependsOn(copyLocale, copyHelp) }
 
 dependencies {
     val composeBom = platform("androidx.compose:compose-bom:2024.09.03")
