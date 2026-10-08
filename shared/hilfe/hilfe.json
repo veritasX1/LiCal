@@ -6,7 +6,7 @@
       "eintraege": [
         {
           "titel": "Was LiCal ist",
-          "text": "LiCal ist ein Kalender nach dem Vorbild von Apples Kalender. Er braucht kein Konto, zeigt keine Werbung und sammelt keine Daten. Deine Termine bleiben auf diesem Gerät."
+          "text": "LiCal ist ein Kalender nach dem Vorbild von Apples Kalender. Er braucht kein Konto, zeigt keine Werbung und sammelt keine Daten. Deine LiCal-Termine bleiben auf diesem Gerät."
         },
         {
           "titel": "Kalender hinzufügen",
@@ -55,7 +55,7 @@
       "eintraege": [
         {
           "titel": "Hinweise vor einem Termin",
-          "text": "Wähle beim Termin, wann LiCal dich hinweisen soll, zum Beispiel 15 Minuten vorher. LiCal zeigt dann eine Mitteilung."
+          "text": "Wähle beim Termin, wann LiCal dich auf den Termin hinweisen soll, zum Beispiel 15 Minuten vorher. LiCal zeigt dann eine Mitteilung."
         },
         {
           "titel": "Hinweise bei geschlossenem LiCal",
