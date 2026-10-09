@@ -40,7 +40,16 @@ class MainActivity : ComponentActivity() {
         incoming.value = IncomingIntents.read(this, store, intent) ?: Incoming()
         setContent {
             val wanted = incoming.value
-            androidx.compose.runtime.key(wanted) { LiCalApp(store, start = wanted.screen, startDay = wanted.day, request = wanted.request) }
+            val dark = androidx.compose.foundation.isSystemInDarkTheme()
+            // The activity is not created anew when the appearance changes (configChanges, card 2fbae02e) – so the status
+            // bar's clock and symbols follow it here, not only once in enableEdgeToEdge() (like LiMail, card 5015c530).
+            androidx.compose.runtime.SideEffect {
+                androidx.core.view.WindowCompat.getInsetsController(window, window.decorView).run {
+                    isAppearanceLightStatusBars = !dark
+                    isAppearanceLightNavigationBars = !dark
+                }
+            }
+            androidx.compose.runtime.key(wanted) { LiCalApp(store, dark = dark, start = wanted.screen, startDay = wanted.day, request = wanted.request) }
         }
     }
 
