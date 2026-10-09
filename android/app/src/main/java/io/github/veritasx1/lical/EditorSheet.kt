@@ -75,7 +75,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
     var confirmDiscard by remember(request) { mutableStateOf(false) }
     var confirmDelete by remember(request) { mutableStateOf(false) }
     val changed = draft != request.event || request.isNew
-    // iOS 26 (card a7ca4e69): ✓ is grey and does nothing until a new event has a title, or an existing one was changed.
+    // Like iOS 18's „Hinzufügen“ (card a7ca4e69): ✓ is grey and does nothing until a new event has a title, or an existing one was changed.
     val canSave = if (request.isNew) draft.title.isNotBlank() else draft != request.event
     // ✕ asks only when something would be lost (a new event: anything typed or chosen).
     val dirty = draft != initial
@@ -120,27 +120,14 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
             .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(sheetBackground)) {
             // ✕  title  ✓
             Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                Box {
-                    CircleButton(tr("Abbrechen"), if (colors.dark) Color(0xFF2C2C2E) else Color.White, colors.label) {
-                        if (dirty && !readOnly) confirmDiscard = true else onClose(null)
-                    }
-                    // The question at ✕ (card 2ee72a48, iPhone picture 07).
-                    if (confirmDiscard) ConfirmBubble(
-                        if (request.isNew) tr("Soll dieser neue Termin wirklich gelöscht werden?") else tr("Möchtest du die Änderungen an diesem Termin wirklich verwerfen?"),
-                        listOf(tr("Änderungen verwerfen")), onDismiss = { confirmDiscard = false }) { onClose(null) }
+                CircleButton(tr("Abbrechen"), if (colors.dark) Color(0xFF2C2C2E) else Color.White, colors.label) {
+                    if (dirty && !readOnly) confirmDiscard = true else onClose(null)
                 }
-                // „Neu“ like iOS 26 (card a7ca4e69); its „Ereignis | Erinnerung“ switch is left out – LiCal has no reminders to switch to.
-                BasicText(if (request.isNew) tr("Neu") else if (readOnly) tr("Termin") else tr("Termin bearbeiten"), style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center),
+                // „Neuer Termin“ like iOS 18's „Neues Ereignis“ (Liquid Glass's „Neu“ taken back 09.10.).
+                BasicText(if (request.isNew) tr("Neuer Termin") else if (readOnly) tr("Termin") else tr("Termin bearbeiten"), style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center),
                     modifier = Modifier.weight(1f))
                 if (readOnly) Spacer(Modifier.size(48.dp))
-                else if (canSave) Box {
-                    CircleButton(tr("Sichern"), colors.red, Color.White, check = true) { save() }
-                    if (confirmSeries) ConfirmBubble(tr("Dies ist ein wiederholter Termin."),
-                        listOf(tr("Nur diesen Termin sichern"), tr("Alle zukünftigen Termine sichern")), onDismiss = { confirmSeries = false }, destructive = false) { index ->
-                        confirmSeries = false
-                        save(onlyThis = index == 0)
-                    }
-                }
+                else if (canSave) CircleButton(tr("Sichern"), colors.red, Color.White, check = true) { save() }
                 else CircleButton(tr("Sichern"), if (colors.dark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6), if (colors.dark) Color(0xFF8E8E93) else Color.White,
                     check = true, enabled = false) {}
             }
@@ -287,13 +274,9 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 }
                 if (!request.isNew && !readOnly) {
                     Spacer(Modifier.height(18.dp))
-                    Box {
-                        Group(groupBackground, lock) {
-                            BasicText(tr("Termin löschen"), style = style(17f, 500, colors.red).copy(textAlign = TextAlign.Center),
-                                modifier = Modifier.fillMaxWidth().clickable { confirmDelete = true }.padding(14.dp))
-                        }
-                        // The question at the button (card 2ee72a48, iPhone picture 16).
-                        if (confirmDelete) DeleteBubble(store, request.event.id, request.occurrenceStart, onDismiss = { confirmDelete = false }) { onClose(null) }
+                    Group(groupBackground, lock) {
+                        BasicText(tr("Termin löschen"), style = style(17f, 500, colors.red).copy(textAlign = TextAlign.Center),
+                            modifier = Modifier.fillMaxWidth().clickable { confirmDelete = true }.padding(14.dp))
                     }
                 }
                 Spacer(Modifier.height(40.dp))
@@ -312,6 +295,15 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
                 scanHint = tr("In diesem QR-Code steht kein Termin.")
             }
         }
+        // iOS 18: the questions come up from the bottom with „Abbrechen“ (rule 730101d2).
+        if (confirmDiscard) ActionSheet(listOf(tr("Änderungen verwerfen") to true), onCancel = { confirmDiscard = false },
+            message = if (request.isNew) tr("Soll dieser neue Termin wirklich gelöscht werden?") else tr("Möchtest du die Änderungen an diesem Termin wirklich verwerfen?")) { onClose(null) }
+        if (confirmSeries) ActionSheet(listOf(tr("Nur diesen Termin sichern") to false, tr("Alle zukünftigen Termine sichern") to false),
+            onCancel = { confirmSeries = false }, message = tr("Dies ist ein wiederholter Termin.")) { index ->
+            confirmSeries = false
+            save(onlyThis = index == 0)
+        }
+        if (confirmDelete) DeleteSheet(store, request.event.id, request.occurrenceStart, onCancel = { confirmDelete = false }) { onClose(null) }
     }
 }
 
@@ -375,7 +367,7 @@ fun IosSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
     }
 }
 
-/** A row that opens a short list to choose from (iOS 26: a pop-up menu floating at the row, card b61c1670; the form stays
+/** A row that opens a short list to choose from (iOS 18: a pop-up menu at the row, card b61c1670; the form stays
  *  where it is). [separatorAfter]: a line after these choices, like iOS after „Ohne“. Also used in the event details. */
 @Composable
 fun MenuRow(label: String, value: String, choices: List<String>, dot: Color? = null, dots: List<Color>? = null, enabled: Boolean = true,
@@ -396,7 +388,7 @@ fun MenuRow(label: String, value: String, choices: List<String>, dot: Color? = n
             }
             UpDownChevron(colors.secondary)
         }
-        if (open) GlassMenu(choices, choices.indexOf(value), dots, separatorAfter, onDismiss = { open = false; closedAt = android.os.SystemClock.uptimeMillis() }) { index -> open = false; onChoose(index) }
+        if (open) PopupMenu(choices, choices.indexOf(value), dots, separatorAfter, onDismiss = { open = false; closedAt = android.os.SystemClock.uptimeMillis() }) { index -> open = false; onChoose(index) }
     }
 }
 
@@ -472,17 +464,17 @@ private fun Wheel(values: List<Int>, selected: Int, onPick: (Int) -> Unit) {
     }
 }
 
-/** „Termin löschen“ asked at its button (card 2ee72a48): one red capsule, for a repeating event „Nur diesen“ / „Alle“.
- *  Shared by the editor and the event details (card 1d71cdef). [occurrenceStart]: the tapped occurrence in a series. */
+/** „Termin löschen“ asked in an action sheet (iOS 18), for a repeating event „Nur diesen“ / „Alle“.
+ *  Shared by the editor and the event details. [occurrenceStart]: the tapped occurrence in a series. */
 @Composable
-fun DeleteBubble(store: Store, eventId: String, occurrenceStart: String?, onDismiss: () -> Unit, onDeleted: () -> Unit) {
+fun DeleteSheet(store: Store, eventId: String, occurrenceStart: String?, onCancel: () -> Unit, onDeleted: () -> Unit) {
     val series = store.event(eventId)
     val repeating = series?.rrule != null && occurrenceStart != null
-    if (repeating) ConfirmBubble(tr("Dies ist ein wiederholter Termin. Was soll gelöscht werden?"),
-        listOf(tr("Nur diesen Termin löschen"), tr("Alle Termine löschen")), onDismiss) { index ->
+    if (repeating) ActionSheet(listOf(tr("Nur diesen Termin löschen") to true, tr("Alle Termine löschen") to true), onCancel,
+        message = tr("Dies ist ein wiederholter Termin. Was soll gelöscht werden?")) { index ->
         if (index == 0) store.put(Editing.skipOccurrence(series!!, occurrenceStart!!)) else store.delete(eventId)
         onDeleted()
-    } else ConfirmBubble(tr("Möchtest du diesen Termin wirklich löschen?"), listOf(tr("Termin löschen")), onDismiss) {
+    } else ActionSheet(listOf(tr("Termin löschen") to true), onCancel, message = tr("Möchtest du diesen Termin wirklich löschen?")) {
         store.delete(eventId)
         onDeleted()
     }

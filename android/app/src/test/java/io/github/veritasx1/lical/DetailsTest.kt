@@ -47,8 +47,8 @@ class DetailsTest {
         assertTrue(compose.onNodeWithText("Termin bearbeiten").fetchSemanticsNode() != null)
     }
 
-    /** iOS 26 (cards 1d71cdef, b61c1670, 2ee72a48): the calendar changes right in the details' pop-up menu, „Termin löschen“
-     *  floats at the foot and asks at the capsule – one red capsule, a tap next to it changes nothing. */
+    /** iOS 18 (cards 1d71cdef, b61c1670; Liquid Glass taken back 09.10.): the calendar changes right in the details' pop-up
+     *  menu, „Termin löschen“ is the red row at the end and asks in an action sheet with „Abbrechen“. */
     @Test
     fun detailsChangeAndDelete() {
         val day = LocalDate.of(2026, 10, 7)
@@ -64,34 +64,37 @@ class DetailsTest {
         if (out != null) captureScreenRoboImage("$out/details-menue-kalender.png")
         compose.onNodeWithText("Familie").performClick()
         assertEquals("familie", store.events.single().calendar)
-        compose.onNodeWithContentDescription("Termin löschen").performClick()
+        compose.onNodeWithText("Termin löschen").performClick()
         compose.waitForIdle()
-        if (out != null) captureScreenRoboImage("$out/details-loeschen-blase.png")
+        if (out != null) captureScreenRoboImage("$out/details-loeschen-blatt.png")
         compose.onNodeWithText("Möchtest du diesen Termin wirklich löschen?").assertExists()
-        compose.onNodeWithText("Abbrechen").assertDoesNotExist()
-        compose.onNodeWithContentDescription("Möchtest du diesen Termin wirklich löschen? Termin löschen").performClick()
+        compose.onNodeWithText("Abbrechen").performClick()   // „Abbrechen“ changes nothing
+        compose.waitForIdle()
+        assertEquals(1, store.events.size)
+        compose.onNodeWithText("Termin löschen").performClick()
+        compose.onAllNodesWithText("Termin löschen").onLast().performClick()   // the sheet's red choice
         compose.waitForIdle()
         assertTrue(store.events.isEmpty())
     }
 
-    /** Card a7ca4e69: „Neu“, ✓ grey and without effect until there is a title; ✕ after typing asks at ✕ (2ee72a48). */
+    /** Card a7ca4e69: „Neuer Termin“ (iOS 18), ✓ grey and without effect until there is a title; ✕ after typing asks in an action sheet. */
     @Test
     fun newEventHeaderAndDiscard() {
         val day = LocalDate.of(2026, 10, 8)
         val store = Store(null)
         compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
         compose.onNodeWithContentDescription("Neuer Termin").performClick()
-        compose.onNodeWithText("Neu").assertExists()
+        compose.onNodeWithText("Neuer Termin").assertExists()
         compose.onNodeWithContentDescription("Sichern").assertIsNotEnabled()
         if (out != null) captureScreenRoboImage("$out/neu-leer.png")
         compose.onNodeWithContentDescription("Titel").performTextReplacement("Probe")
         compose.onNodeWithContentDescription("Abbrechen").performClick()
         compose.waitForIdle()
-        if (out != null) captureScreenRoboImage("$out/neu-verwerfen-blase.png")
+        if (out != null) captureScreenRoboImage("$out/neu-verwerfen-blatt.png")
         compose.onNodeWithText("Soll dieser neue Termin wirklich gelöscht werden?").assertExists()
         compose.onNodeWithText("Änderungen verwerfen").performClick()
         compose.waitForIdle()
-        compose.onNodeWithText("Neu").assertDoesNotExist()
+        compose.onNodeWithText("Neuer Termin").assertDoesNotExist()
         assertTrue(store.events.isEmpty())
     }
 
@@ -110,7 +113,7 @@ class DetailsTest {
         if (out != null) captureScreenRoboImage("$out/unlesbar-hinweis.png")
     }
 
-    /** Card cf07ab69 (4): a changed occurrence of a series asks at ✓ – „Nur diesen Termin“ makes it an event of its own. */
+    /** Card cf07ab69 (4): a changed occurrence of a series asks in an action sheet – „Nur diesen Termin“ makes it an event of its own. */
     @Test
     fun seriesAsksOnlyThisOrFuture() {
         val day = LocalDate.of(2026, 10, 12)

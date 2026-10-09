@@ -441,14 +441,13 @@ private fun CalendarEditor(store: Store, calendar: CalendarInfo, onClose: () -> 
                     if (i < CALENDAR_COLORS.lastIndex) Box(Modifier.padding(start = 50.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
                 }
             }
-            if (!isNew && store.calendars.size > 1) Box {
-                BasicText(tr("Kalender löschen"), style = style(17f, 400, colors.red),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(card)
-                        .clickable { confirm = true }.padding(horizontal = 16.dp, vertical = 12.dp))
-                // Asked at the button like iOS 26 (card 2ee72a48).
-                if (confirm) ConfirmBubble(tr("Alle Termine in diesem Kalender werden gelöscht."), listOf(tr("Kalender löschen")),
-                    onDismiss = { confirm = false }) { store.deleteCalendar(calendar.id); confirm = false; onClose() }
-            }
+            if (!isNew && store.calendars.size > 1) BasicText(tr("Kalender löschen"), style = style(17f, 400, colors.red),
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(card)
+                    .clickable { confirm = true }.padding(horizontal = 16.dp, vertical = 12.dp))
+        }
+        if (confirm) ActionSheet(listOf(tr("Kalender löschen") to true), onCancel = { confirm = false },
+            message = tr("Alle Termine in diesem Kalender werden gelöscht.")) {
+            store.deleteCalendar(calendar.id); confirm = false; onClose()
         }
     }
 }

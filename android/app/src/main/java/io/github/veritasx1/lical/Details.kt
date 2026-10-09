@@ -27,7 +27,6 @@ import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.withLink
 import androidx.compose.ui.unit.dp
 import androidx.activity.compose.BackHandler
-import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.navigationBars
@@ -37,7 +36,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import io.github.veritasx1.lical.i18n.tr
@@ -60,8 +58,8 @@ fun linked(text: String, color: Color) = buildAnnotatedString {
 /**
  * A tapped event like on the iPhone (card 45400a07): first what it is – title, place, day and time, calendar, notes with
  * tappable links –, „Bearbeiten“ top right opens the editor. Before, a tap went straight into editing and the notes were cut.
- * iOS 26 (card 1d71cdef, iPhone picture 14): a page of its own with glass capsules „‹ Mai“ and „Bearbeiten“, Kalender and
- * Hinweis change right here in their pop-up menus, and „Termin löschen“ floats at the foot, asking at the capsule.
+ * A page of its own (card 1d71cdef) like iOS 18: „‹ Mai“ and „Bearbeiten“ as plain text in the bar, Kalender and Hinweis
+ * change right here in their pop-up menus, „Termin löschen“ is the red row at the end of the list and asks in an action sheet.
  */
 @Composable
 fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: () -> Unit) {
@@ -82,14 +80,14 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
     BackHandler(onBack = onClose)
     Box(Modifier.fillMaxSize().background(if (colors.dark) Color.Black else Color(0xFFF2F2F7)).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 // Back to where the event was tapped, named by its month like the iPhone („‹ Mai“).
-                GlassCapsule(tr("Zurück"), onClose) {
-                    BackChevron(colors.label)
-                    BasicText(MONTHS[start.date.monthValue - 1], style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 6.dp))
+                BarButton(tr("Zurück"), onClose) {
+                    BackChevron(colors.red)
+                    BasicText(MONTHS[start.date.monthValue - 1], style = style(17f, 400, colors.red), modifier = Modifier.padding(start = 6.dp))
                 }
                 Box(Modifier.weight(1f))
-                if (!readOnly) GlassCapsule(tr("Bearbeiten"), onEdit) { BasicText(tr("Bearbeiten"), style = style(17f, 400, colors.label)) }
+                if (!readOnly) BarButton(tr("Bearbeiten"), onEdit) { BasicText(tr("Bearbeiten"), style = style(17f, 400, colors.red)) }
             }
             Column(Modifier.padding(horizontal = 32.dp, vertical = 12.dp)) {
                 BasicText(item.title.ifBlank { tr("Neuer Termin") }, style = style(22f, 700, colors.label))
@@ -140,15 +138,14 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
                     BasicText(linked(item.event.notes, colors.system("blue")), style = style(17f, 400, colors.label), modifier = Modifier.padding(top = 4.dp))
                 }
             }
-            // Room so the floating capsule never covers the last cell.
-            Box(Modifier.height(110.dp))
-        }
-        if (!readOnly) Box(Modifier.align(Alignment.BottomCenter).windowInsetsPadding(WindowInsets.navigationBars).padding(bottom = 16.dp)) {
-            GlassCapsule(tr("Termin löschen"), { confirmDelete = true }) {
-                BasicText(tr("Termin löschen"), style = style(17f, 400, colors.red), modifier = Modifier.padding(horizontal = 10.dp))
+            // iOS 18: the red row at the end of the list.
+            if (!readOnly) Cell(card) {
+                BasicText(tr("Termin löschen"), style = style(17f, 400, colors.red).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
+                    modifier = Modifier.fillMaxWidth().clickable { confirmDelete = true }.padding(vertical = 14.dp))
             }
-            if (confirmDelete) DeleteBubble(store, item.event.id, Rules.forEditing(item).start, onDismiss = { confirmDelete = false }) { onClose() }
+            Box(Modifier.windowInsetsPadding(WindowInsets.navigationBars).height(24.dp))
         }
+        if (confirmDelete) DeleteSheet(store, item.event.id, Rules.forEditing(item).start, onCancel = { confirmDelete = false }) { onClose() }
     }
 }
 
@@ -177,20 +174,17 @@ private fun DayStrip(from: java.time.LocalTime, to: java.time.LocalTime, title: 
     }
 }
 
-/** A cell of the details page, rounded like iOS 26's. */
+/** A cell of the details page, an inset group like iOS 18's. */
 @Composable
 private fun Cell(background: Color, content: @Composable () -> Unit) {
-    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(background)) { content() }
+    Box(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(background)) { content() }
 }
 
-/** A floating glass capsule (iOS 26 bar buttons): light, a soft shadow, 44 dp high. */
+/** A text button in the bar (iOS 18): no capsule, 44 dp high. */
 @Composable
-private fun GlassCapsule(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
-    val colors = palette()
-    Row(Modifier.height(44.dp).shadow(10.dp, CircleShape, ambientColor = Color(0x22000000), spotColor = Color(0x22000000)).clip(CircleShape)
-        .background(if (colors.dark) Color(0xFF2C2C2E) else Color(0xFFFBFBFD)).border(0.5.dp, colors.glassBorder, CircleShape)
-        .clickable(onClick = onClick).semantics { contentDescription = description }.padding(horizontal = 16.dp),
-        verticalAlignment = Alignment.CenterVertically) { content() }
+private fun BarButton(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+    Row(Modifier.height(44.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).semantics { contentDescription = description }
+        .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { content() }
 }
 
 /** The back arrow, drawn (no „‹“ character, Li-Gestaltung). */
