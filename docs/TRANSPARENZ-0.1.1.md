@@ -12,6 +12,7 @@ Dieser Bericht erscheint zu jeder Veröffentlichung von LiCal. Er zeigt, was die
 - Keine Tracker, keine Analyse, keine Absturzberichte.
 - Keine KI, kein Modell.
 - Termine bleiben auf dem Gerät. Weitergegeben wird nur ein einzelner Termin, den du selbst als QR-Code zeigst.
+- Bewusst ohne „Liquid Glass“ (Apple, iOS 26): LiCal bleibt bei der ruhigen Gestaltung von iOS 18 und macOS 15, damit die Oberfläche sauber und ablenkungsfrei bleibt (Entscheidung 09.10.2026, gilt für alle Apps von LiSoftware).
 
 ## 2. Netzverbindungen
 
