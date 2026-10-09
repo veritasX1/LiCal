@@ -37,42 +37,6 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-/** The glass capsules of iOS 26: a light, slightly see-through surface with a hairline and a soft shadow. */
-@Composable
-fun GlassCapsule(modifier: Modifier = Modifier, content: @Composable RowScope.() -> Unit) {
-    val colors = palette()
-    Row(
-        modifier.shadow(10.dp, CircleShape, ambientColor = Color(0x22000000), spotColor = Color(0x22000000))
-            .clip(CircleShape).background(colors.glass).border(0.5.dp, colors.glassBorder, CircleShape).height(48.dp),
-        verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center, content = content,
-    )
-}
-
-/** A round icon button inside (or as) a glass capsule; 48 dp – Apple's minimum of 44 pt. */
-@Composable
-fun GlassIcon(glyph: Glyph, label: String, onClick: () -> Unit) {
-    val colors = palette()
-    Box(Modifier.size(48.dp).clip(CircleShape).clickable(onClick = onClick).semantics { contentDescription = label; role = Role.Button },
-        contentAlignment = Alignment.Center) {
-        GlyphIcon(glyph, colors.label, 22.dp)
-    }
-}
-
-@Composable
-fun GlassText(text: String, onClick: () -> Unit, modifier: Modifier = Modifier, leading: Glyph? = null) {
-    val colors = palette()
-    GlassCapsule(modifier) {
-        Row(Modifier.clip(CircleShape).clickable(onClick = onClick).padding(horizontal = 18.dp).height(48.dp),
-            verticalAlignment = Alignment.CenterVertically) {
-            if (leading != null) {
-                GlyphIcon(leading, colors.label, 18.dp)
-                androidx.compose.foundation.layout.Spacer(Modifier.size(4.dp))
-            }
-            BasicText(text, style = style(17f, 500, colors.label))
-        }
-    }
-}
-
 enum class Glyph { Back, Chevron, Search, Plus, List, Calendars, Inbox, Compact, Stacked }
 
 /** LiCal's own symbols, drawn like SF Symbols (regular weight, round ends). */

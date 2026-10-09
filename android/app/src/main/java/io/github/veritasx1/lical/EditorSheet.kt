@@ -75,7 +75,7 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
     var confirmDiscard by remember(request) { mutableStateOf(false) }
     var confirmDelete by remember(request) { mutableStateOf(false) }
     val changed = draft != request.event || request.isNew
-    // Like iOS 18's „Hinzufügen“ (card a7ca4e69): ✓ is grey and does nothing until a new event has a title, or an existing one was changed.
+    // Like iOS 18 (card a7ca4e69): „Hinzufügen“ / „Fertig“ is grey and does nothing until a new event has a title, or an existing one was changed.
     val canSave = if (request.isNew) draft.title.isNotBlank() else draft != request.event
     // ✕ asks only when something would be lost (a new event: anything typed or chosen).
     val dirty = draft != initial
@@ -117,19 +117,17 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
     if (request.isNew && request.focusTitle) LaunchedEffect(request) { runCatching { titleFocus.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).padding(top = 10.dp)
-            .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(sheetBackground)) {
-            // ✕  title  ✓
-            Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-                CircleButton(tr("Abbrechen"), if (colors.dark) Color(0xFF2C2C2E) else Color.White, colors.label) {
+            .clip(RoundedCornerShape(topStart = 12.dp, topEnd = 12.dp)).background(sheetBackground)) {
+            // „Abbrechen“  title  „Hinzufügen“ / „Fertig“ as text like iOS 18 (Liquid Glass's ✕ and ✓ taken back 09.10.).
+            Box(Modifier.fillMaxWidth().height(56.dp).padding(horizontal = 8.dp)) {
+                HeaderButton(if (readOnly) tr("Fertig") else tr("Abbrechen"), colors.red, Modifier.align(Alignment.CenterStart)) {
                     if (dirty && !readOnly) confirmDiscard = true else onClose(null)
                 }
-                // „Neuer Termin“ like iOS 18's „Neues Ereignis“ (Liquid Glass's „Neu“ taken back 09.10.).
-                BasicText(if (request.isNew) tr("Neuer Termin") else if (readOnly) tr("Termin") else tr("Termin bearbeiten"), style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center),
-                    modifier = Modifier.weight(1f))
-                if (readOnly) Spacer(Modifier.size(48.dp))
-                else if (canSave) CircleButton(tr("Sichern"), colors.red, Color.White, check = true) { save() }
-                else CircleButton(tr("Sichern"), if (colors.dark) Color(0xFF3A3A3C) else Color(0xFFD1D1D6), if (colors.dark) Color(0xFF8E8E93) else Color.White,
-                    check = true, enabled = false) {}
+                // „Neuer Termin“ like iOS 18's „Neues Ereignis“.
+                BasicText(if (request.isNew) tr("Neuer Termin") else if (readOnly) tr("Termin") else tr("Termin bearbeiten"), style = style(17f, 600, colors.label),
+                    maxLines = 1, modifier = Modifier.align(Alignment.Center))
+                if (!readOnly) HeaderButton(if (request.isNew) tr("Hinzufügen") else tr("Fertig"), if (canSave) colors.red else colors.tertiary,
+                    Modifier.align(Alignment.CenterEnd), bold = true, enabled = canSave) { save() }
             }
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).windowInsetsPadding(WindowInsets.ime).padding(horizontal = 16.dp)
                 ) {
@@ -317,20 +315,11 @@ private fun Group(background: Color, modifier: Modifier = Modifier, content: @Co
 @Composable
 private fun Divider(colors: Palette) = Box(Modifier.padding(start = 14.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
 
+/** A text button in the sheet's head (iOS 18): red, the confirming one bold, grey while it cannot be used. */
 @Composable
-private fun CircleButton(label: String, background: Color, foreground: Color, check: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    Box(Modifier.size(48.dp).clip(CircleShape).background(background).clickable(enabled = enabled, onClick = onClick).semantics { contentDescription = label },
-        contentAlignment = Alignment.Center) {
-        androidx.compose.foundation.Canvas(Modifier.size(20.dp)) {
-            val s = size.minDimension / 20f
-            val stroke = androidx.compose.ui.graphics.drawscope.Stroke(2.4f * s, cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round)
-            if (check) drawPath(androidx.compose.ui.graphics.Path().apply { moveTo(3f * s, 10.5f * s); lineTo(8f * s, 15.5f * s); lineTo(17f * s, 4.5f * s) }, foreground, style = stroke)
-            else {
-                drawLine(foreground, androidx.compose.ui.geometry.Offset(4f * s, 4f * s), androidx.compose.ui.geometry.Offset(16f * s, 16f * s), 2.4f * s, androidx.compose.ui.graphics.StrokeCap.Round)
-                drawLine(foreground, androidx.compose.ui.geometry.Offset(16f * s, 4f * s), androidx.compose.ui.geometry.Offset(4f * s, 16f * s), 2.4f * s, androidx.compose.ui.graphics.StrokeCap.Round)
-            }
-        }
-    }
+private fun HeaderButton(label: String, color: Color, modifier: Modifier, bold: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    BasicText(label, style = style(17f, if (bold) 600 else 400, color),
+        modifier = modifier.clip(RoundedCornerShape(8.dp)).clickable(enabled = enabled, onClick = onClick).padding(horizontal = 8.dp, vertical = 12.dp))
 }
 
 @Composable

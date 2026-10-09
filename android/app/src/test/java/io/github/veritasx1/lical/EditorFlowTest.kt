@@ -53,7 +53,7 @@ class EditorFlowTest {
         compose.onAllNodesWithText("Kalender").onLast().performScrollTo().performClick()  // the editor's row (the toolbar has one too)
         compose.onAllNodesWithText("Familie")[0].performScrollTo().performClick()
         shot("blatt-neu")
-        compose.onNodeWithContentDescription("Sichern").performClick()
+        compose.onNodeWithText("Hinzufügen").performClick()
         compose.waitForIdle()
         assertEquals(1, store.events.size)
         val event = store.events.first()
@@ -75,10 +75,10 @@ class EditorFlowTest {
         compose.onNodeWithContentDescription("QR-Code des Termins").assertExists()
         compose.onNodeWithText("Notizen mitgeben").assertExists()
         shot("qr-teilen")
-        compose.onNodeWithText("Fertig").performClick()
+        compose.onAllNodesWithText("Fertig").onLast().performClick()   // the QR sheet's (the editor has one too)
         compose.onNodeWithContentDescription("QR-Code des Termins").assertDoesNotExist()
         store.put(store.events.first().copy(rrule = "FREQ=DAILY"))  // make it a series (as if chosen under "Wiederholen")
-        compose.onNodeWithContentDescription("Abbrechen").performClick()
+        compose.onNodeWithText("Abbrechen").performClick()
         compose.waitForIdle()
 
         // Delete only one occurrence of the series (now daily: the next day's page shows it too).
@@ -102,7 +102,7 @@ class EditorFlowTest {
         compose.onNodeWithContentDescription("Vertretung").performTextReplacement("Jens")
         compose.onNodeWithContentDescription("2 Wochen").performClick()
         shot("blatt-abwesenheit")
-        compose.onNodeWithContentDescription("Sichern").performClick()
+        compose.onNodeWithText("Hinzufügen").performClick()
         compose.waitForIdle()
         val event = store.events.single()
         assertEquals("urlaub", event.absence)
@@ -126,7 +126,7 @@ class EditorFlowTest {
         compose.onNodeWithText("Zweiter Hinweis").performScrollTo().performClick()
         compose.onNodeWithText("1 Tag vorher").performScrollTo().performClick()
         shot("blatt-hinweise")
-        compose.onNodeWithContentDescription("Sichern").performClick()
+        compose.onNodeWithText("Hinzufügen").performClick()
         compose.waitForIdle()
         assertEquals(listOf(15, 1440), store.events.single().alerts)
         // Opened again: the alerts are shown.
@@ -172,7 +172,7 @@ class EditorFlowTest {
         compose.onNodeWithContentDescription("Beginn Uhrzeit 09:00").assertExists()  // its own time
         compose.onNodeWithText("New York (Amerika)", substring = true).performScrollTo().assertExists()
         shot("blatt-zeitzone")
-        compose.onNodeWithContentDescription("Sichern").performClick()
+        compose.onNodeWithText("Fertig").performClick()
         compose.waitForIdle()
         assertEquals(call, store.events.single())  // saved unchanged – nothing shifted
     }

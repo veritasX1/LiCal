@@ -15,7 +15,7 @@ import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 
-/** Colors and type like iOS 26 Calendar: Apple's system colors (light and dark), label grays, and
+/** Colors and type like iOS 18 Calendar: Apple's system colors (light and dark), label grays, and
  *  Inter (free, close to SF Pro). Ubuntu: theme.py. */
 private val SYSTEM_LIGHT = mapOf(
     "red" to Color(0xFFFF3B30), "orange" to Color(0xFFFF9500), "yellow" to Color(0xFFFFCC00), "green" to Color(0xFF34C759),
@@ -34,8 +34,6 @@ class Palette(val dark: Boolean) {
     val secondary = if (dark) Color(0x99EBEBF5) else Color(0x993C3C43)
     val tertiary = if (dark) Color(0x4DEBEBF5) else Color(0x4D3C3C43)
     val separator = if (dark) Color(0xFF38383A) else Color(0xFFE0E0E5)
-    val glass = if (dark) Color(0xFF2C2C2E).copy(alpha = 0.86f) else Color(0xFFF7F7F9).copy(alpha = 0.92f)
-    val glassBorder = if (dark) Color(0x33FFFFFF) else Color(0x1A000000)
     /** Navigation and tool bars (iOS: a light translucent gray over the content). */
     val bar = if (dark) Color(0xFF121212) else Color(0xFFF9F9F9)
     val red = system("red")
