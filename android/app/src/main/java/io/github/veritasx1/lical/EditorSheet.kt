@@ -113,6 +113,15 @@ fun EditorSheet(store: Store, request: EditRequest, onClose: (saved: Event?) -> 
         onClose(tail?.let { store.put(it) } ?: kept)
     }
 
+    // Back (card 061ec3b3): first closes an open wheel, then asks like „Abbrechen“ – it never leaves the app.
+    androidx.activity.compose.BackHandler {
+        when {
+            picker != Picker.None -> picker = Picker.None
+            dirty && !readOnly -> confirmDiscard = true
+            else -> onClose(null)
+        }
+    }
+
     // A new event: the keyboard opens for the title right away (like the iPhone).
     if (request.isNew && request.focusTitle) LaunchedEffect(request) { runCatching { titleFocus.requestFocus() } }
     Box(Modifier.fillMaxSize().background(Color(0x66000000)).clickable(enabled = false) {}) {

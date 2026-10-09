@@ -154,7 +154,9 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                 modeMenu = false
             }
             if (searching) SearchScreen(store, onOpen = { showing = it }) { searching = false }
-            showing?.let { item -> EventDetails(store, item, onEdit = { showing = null; edit(item) }) { showing = null } }
+            // The details are kept while the editor is open (card 061ec3b3): „Abbrechen“, „Fertig“ and Back return to them,
+            // like the iPhone. Drawn only without the editor, so Back and the texts belong to the editor alone.
+            if (editing == null) showing?.let { item -> EventDetails(store, item, onEdit = { edit(item) }) { showing = null } }
             editing?.let { request ->
                 EditorSheet(store, request) { saved ->
                     editing = null
@@ -162,6 +164,13 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                     if (request.isNew && saved != null) {
                         day = Rules.parse(saved.start).date
                         screen = Screen.Day
+                    }
+                    // The details show what is stored now – the changed event, or nothing once it was deleted.
+                    showing = showing?.let { old ->
+                        fun find(id: String, on: LocalDate, start: String?) = store.occurrences(on, on.plusDays(1))
+                            .let { list -> list.firstOrNull { it.event.id == id && (start == null || it.start == start) } ?: if (start == null) null else list.firstOrNull { it.event.id == id } }
+                        if (saved != null) find(saved.id, Rules.parse(saved.start).date, null)
+                        else find(old.event.id, Rules.parse(old.start).date, old.start)?.takeIf { it.start == old.start }
                     }
                 }
             }
