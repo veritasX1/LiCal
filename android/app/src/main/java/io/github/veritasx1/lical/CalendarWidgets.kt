@@ -313,6 +313,9 @@ object CalendarWidgets {
             setImageViewBitmap(R.id.widget_picture, WidgetArt.draw(context, kind, store, now, widthDp, heightDp, dark, taps))
             setContentDescription(R.id.widget_picture, describe(kind, store, now))
             setOnClickPendingIntent(R.id.widget_picture, open)
+            // Launchers re-apply an update onto the views already shown: without emptying the layer first, every
+            // redraw would stack another set of areas, and old ones would catch taps after events move.
+            removeAllViews(R.id.widget_taps)
             if (android.os.Build.VERSION.SDK_INT >= 31) for (tap in taps) addView(R.id.widget_taps, area(context, tap))
         }
     }

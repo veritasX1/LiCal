@@ -80,6 +80,20 @@ class WidgetTapTest {
         assertTrue(shown.findViewById<android.view.View>(R.id.widget_taps) != null)
     }
 
+    /** Emulator 13.12.: after the update the launcher re-applied three redraws onto one widget – three stacked
+     *  sets of areas. Re-applying must leave exactly one area per tap. */
+    @Test
+    fun redrawsDoNotStackAreas() {
+        val at = java.time.LocalDateTime.of(2026, 10, 6, 8, 0)
+        val first = CalendarWidgets.views(context, WidgetArt.Kind.List, store(), at, 340f, 360f, false)
+        val shown = first.apply(context, android.widget.FrameLayout(context))
+        val layer = shown.findViewById<android.view.ViewGroup>(R.id.widget_taps)
+        val once = layer.childCount
+        assertTrue(once > 0)
+        repeat(3) { CalendarWidgets.views(context, WidgetArt.Kind.List, store(), at, 340f, 360f, false).reapply(context, shown) }
+        assertEquals(once, layer.childCount)
+    }
+
     @Test
     fun areasLieOverWhatTheyOpen() {
         val store = store()
