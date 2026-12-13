@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A calendar widget: one picture drawn by WidgetArt at the widget's real size; above it the tap areas of its
+     events and days (widget_tap, placed by CalendarWidgets, Android 12+).
+     Card c43d6ed1: a launcher re-applies new RemoteViews onto the views it already shows whenever the layout id is
+     unchanged, so views missing in an older layout (here widget_taps, missing in 0.1.1) never appear. A changed view
+     tree therefore needs a NEW layout file, never an edit of the one already on home screens (calendar_widget). -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <ImageView android:id="@+id/widget_picture" android:layout_width="match_parent" android:layout_height="match_parent"
+        android:scaleType="fitXY" />
+    <FrameLayout android:id="@+id/widget_taps" android:layout_width="match_parent" android:layout_height="match_parent" />
+</FrameLayout>

@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- A calendar widget: one picture drawn by WidgetArt at the widget's real size; above it the tap areas of its
-     events and days (widget_tap, placed by CalendarWidgets, Android 12+). -->
+<!-- Shown only until LiCal draws a calendar widget for the first time (initialLayout). Its id is the one widgets of
+     LiCal 0.1.1 still carry on home screens; the drawn widget uses widget_calendar, so a launcher inflates that
+     anew instead of re-applying it onto the old views (card c43d6ed1). Keep this file. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent" android:layout_height="match_parent">
     <ImageView android:id="@+id/widget_picture" android:layout_width="match_parent" android:layout_height="match_parent"
         android:scaleType="fitXY" />
-    <FrameLayout android:id="@+id/widget_taps" android:layout_width="match_parent" android:layout_height="match_parent" />
 </FrameLayout>

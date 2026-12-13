@@ -69,6 +69,17 @@ class WidgetTapTest {
         assertNull(IncomingIntents.read(context, store, intent)!!.show)
     }
 
+    /** Card c43d6ed1, Michelle on Olaf's phone: a widget placed with 0.1.1 kept its old views after the update,
+     *  because the launcher re-applies RemoteViews with an unchanged layout id onto them (no widget_taps there).
+     *  The drawn widget must therefore use a layout id that 0.1.1 widgets do not carry, and contain the tap layer. */
+    @Test
+    fun drawnWidgetIsInflatedAnewOverWidgetsOf011() {
+        val views = CalendarWidgets.views(context, WidgetArt.Kind.UpNext, store(), java.time.LocalDateTime.of(2026, 10, 6, 8, 0), 170f, 170f, false)
+        assertTrue(views.layoutId != R.layout.calendar_widget)
+        val shown = views.apply(context, android.widget.FrameLayout(context))
+        assertTrue(shown.findViewById<android.view.View>(R.id.widget_taps) != null)
+    }
+
     @Test
     fun areasLieOverWhatTheyOpen() {
         val store = store()

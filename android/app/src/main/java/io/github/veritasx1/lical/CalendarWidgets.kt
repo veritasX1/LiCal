@@ -309,7 +309,7 @@ object CalendarWidgets {
     internal fun views(context: Context, kind: WidgetArt.Kind, store: Store, now: LocalDateTime, widthDp: Float, heightDp: Float,
                        dark: Boolean, open: PendingIntent = pending(context, WidgetArt.Target.Day(now.toLocalDate()))): RemoteViews {
         val taps = mutableListOf<WidgetArt.Tap>()
-        return RemoteViews(context.packageName, R.layout.calendar_widget).apply {
+        return RemoteViews(context.packageName, R.layout.widget_calendar).apply {
             setImageViewBitmap(R.id.widget_picture, WidgetArt.draw(context, kind, store, now, widthDp, heightDp, dark, taps))
             setContentDescription(R.id.widget_picture, describe(kind, store, now))
             setOnClickPendingIntent(R.id.widget_picture, open)
