@@ -10,7 +10,13 @@ object Settings {
     private var preferences: SharedPreferences? = null
 
     fun init(context: Context) {
-        preferences = context.getSharedPreferences("ansicht", Context.MODE_PRIVATE)
+        preferences = context.applicationContext.getSharedPreferences("ansicht", Context.MODE_PRIVATE)
+    }
+
+    /** For tests: as before LiCalApp.onCreate – nothing loaded. */
+    internal fun forget() {
+        preferences = null
+        memoryHidden = emptySet()
     }
 
     /** Phone calendars the user hid in LiCal (only in LiCal – the phone's own setting stays). */
