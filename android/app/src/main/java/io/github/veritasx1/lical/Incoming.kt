@@ -14,7 +14,9 @@ import java.time.format.DateTimeFormatter
 
 /** What another app asks LiCal as the phone's calendar app: open the calendar or a day, show an event,
  *  "Termin hinzufügen" (browser, mail, booking apps), open an .ics file. Nothing is saved without ✓. */
-data class Incoming(val screen: Screen = Screen.Month, val day: LocalDate = LocalDate.now(), val request: EditRequest? = null)
+data class Incoming(val screen: Screen = Screen.Month, val day: LocalDate = LocalDate.now(), val request: EditRequest? = null,
+                    /** An event's details, over its day (a tap on it in a widget, card c43d6ed1). */
+                    val show: Occurrence? = null)
 
 object IncomingIntents {
     private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
@@ -23,7 +25,8 @@ object IncomingIntents {
     fun read(context: Context, store: Store, intent: Intent?): Incoming? {
         intent ?: return null
         intent.getStringExtra(MainActivity.DAY)?.let { text ->
-            return runCatching { Incoming(Screen.Day, LocalDate.parse(text)) }.getOrNull()
+            val day = runCatching { LocalDate.parse(text) }.getOrNull() ?: return null
+            return Incoming(Screen.Day, day, show = widgetEvent(store, intent, day))
         }
         val data = intent.data
         val type = intent.type ?: data?.let { runCatching { context.contentResolver.getType(it) }.getOrNull() }
@@ -42,6 +45,15 @@ object IncomingIntents {
             }
             else -> null
         }
+    }
+
+    /** The occurrence a widget showed – found again by event and start; gone (deleted, moved): just its day. */
+    private fun widgetEvent(store: Store, intent: Intent, day: LocalDate): Occurrence? {
+        val id = intent.getStringExtra(MainActivity.EVENT) ?: return null
+        val start = intent.getStringExtra(MainActivity.START) ?: return null
+        val from = runCatching { minOf(Rules.parse(start).date, day) }.getOrNull() ?: return null
+        val found = store.occurrences(from, day.plusDays(1)).filter { it.event.id == id }
+        return found.firstOrNull { it.start == start } ?: found.singleOrNull()
     }
 
     /** CalendarContract's "insert" extras – the way apps hand over an event. */

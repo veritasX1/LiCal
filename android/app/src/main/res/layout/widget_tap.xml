@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- One tap area of a calendar widget (an event or a day); position and size set by CalendarWidgets. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_tap" android:layout_width="0dp" android:layout_height="0dp"
+    android:layout_gravity="top|start" android:background="?android:attr/selectableItemBackground" />

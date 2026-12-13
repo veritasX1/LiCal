@@ -52,7 +52,7 @@ enum class Screen { Month, Day, Year }
  *  a navigation bar with the red back button and ＋, a toolbar with "Heute" and "Kalender". */
 @Composable
 fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen = Screen.Month, startDay: LocalDate = LocalDate.now(),
-             request: EditRequest? = null) {
+             request: EditRequest? = null, show: Occurrence? = null) {
     val colors = remember(dark) { Palette(dark) }
     CompositionLocalProvider(LocalPalette provides colors) {
         var screen by remember { mutableStateOf(start) }
@@ -69,7 +69,7 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
             editing = EditRequest(Editing.newEvent(on, java.time.LocalDateTime.now(), calendar, java.util.UUID.randomUUID().toString().replace("-", ""), hour), null, true)
         }
         // A tap shows the event first (Apple; card 45400a07) – „Bearbeiten“ there opens the editor.
-        var showing by remember { mutableStateOf<Occurrence?>(null) }
+        var showing by remember { mutableStateOf(show) }
         // The search (card cf07ab69, 1): a page of its own; a hit opens the details above it, back returns to the hits.
         var searching by remember { mutableStateOf(false) }
         fun edit(item: Occurrence) {

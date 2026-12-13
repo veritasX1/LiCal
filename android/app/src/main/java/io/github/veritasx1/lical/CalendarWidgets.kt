@@ -33,13 +33,23 @@ import java.time.ZoneId
 
 /** The home screen widgets of the iPhone's Calendar (card b1a0984b): "Als Nächstes" (small and wide),
  *  "Monat" and "Liste". Each is one picture drawn at the widget's real size (Inter, Apple's colors,
- *  light/dark with the phone); a tap opens LiCal on today. Kept current: after LiCal saves, when the
+ *  light/dark with the phone). A tap on an event opens its details, on a day (heading, month cell) that day,
+ *  anywhere else today (card c43d6ed1, like the iPhone; Android 12+ – before, every tap opens today). Kept current: after LiCal saves, when the
  *  phone's calendars change (DAVx⁵ – also with LiCal closed, via a content-triggered job), when the
  *  next event is over and at midnight. */
 object WidgetArt {
     enum class Kind { UpNext, Month, List }
 
-    private class Ink(val context: Context, val density: Float, val dark: Boolean) {
+    /** Where a tap on part of the picture leads: an event's details (shown under `day`) or a day. */
+    sealed interface Target {
+        data class Show(val item: Occurrence, val day: LocalDate) : Target
+        data class Day(val day: LocalDate) : Target
+    }
+
+    /** A tappable part of the picture, in the bitmap's pixels; `label` is read out for it. */
+    class Tap(val area: RectF, val target: Target, val label: String)
+
+    private class Ink(val context: Context, val density: Float, val dark: Boolean, val taps: MutableList<Tap>?) {
         val palette = Palette(dark)
         val inter: Typeface? = runCatching { ResourcesCompat.getFont(context, R.font.inter) }.getOrNull()
         val background = if (dark) 0xFF1C1C1E.toInt() else 0xFFFFFFFF.toInt()
@@ -83,6 +93,12 @@ object WidgetArt {
 
     private fun shownDay(item: Occurrence, today: LocalDate) = maxOf(Rules.daysCovered(item).first, today)
 
+    private fun timeText(item: Occurrence): String {
+        val (first, last) = Rules.daysCovered(item)
+        return if (item.allDay || first != last) tr("ganztägig")
+            else "${Rules.parse(item.start).at.format(STAMP)}–${Rules.parse(item.end).at.format(STAMP)}"
+    }
+
     /** One event like the iPhone widget: a colored bar, the title, the time below. Returns its height. */
     private fun event(ink: Ink, canvas: Canvas, store: Store, item: Occurrence, x: Float, top: Float, width: Float, compact: Boolean): Float {
         val color = ink.palette.system(store.calendar(item.event.calendar)?.color ?: "blue").toArgb()
@@ -93,9 +109,7 @@ object WidgetArt {
             Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color })
         val textX = x + ink.dp(9f)
         val textWidth = width - ink.dp(9f)
-        val (first, last) = Rules.daysCovered(item)
-        val time = if (item.allDay || first != last) tr("ganztägig")
-            else "${Rules.parse(item.start).at.format(STAMP)}–${Rules.parse(item.end).at.format(STAMP)}"
+        val time = timeText(item)
         if (compact) {
             ink.text(canvas, item.title, textX, top, 13f, 600, ink.label, textWidth * 0.68f)
             ink.text(canvas, time, x + width, top + ink.dp(1f), 12f, 400, ink.secondary, textWidth * 0.32f, Paint.Align.RIGHT)
@@ -119,19 +133,26 @@ object WidgetArt {
             val rowHeight = (if (compact) ink.dp(18f) else ink.dp(34f)) + ink.dp(8f)
             if (y + headingHeight + rowHeight - ink.dp(8f) > bottom) break
             if (needsHeading) {
-                ink.text(canvas, dayHeading(itemDay, today), x, y + ink.dp(4f), 11f, 600, ink.secondary, width)
+                val heading = dayHeading(itemDay, today)
+                ink.text(canvas, heading, x, y + ink.dp(4f), 11f, 600, ink.secondary, width)
+                ink.taps?.add(Tap(RectF(x, y, x + width, y + headingHeight), Target.Day(itemDay), heading))
                 y += headingHeight
                 day = itemDay
             }
-            y += event(ink, canvas, store, item, x, y, width, compact) + ink.dp(8f)
+            val height = event(ink, canvas, store, item, x, y, width, compact)
+            // The row with half the gap above and below: easy to hit, no gap between two events.
+            ink.taps?.add(Tap(RectF(x - ink.dp(4f), y - ink.dp(4f), x + width + ink.dp(4f), y + height + ink.dp(4f)),
+                Target.Show(item, itemDay), "${item.title}, ${timeText(item)}"))
+            y += height + ink.dp(8f)
             shown++
         }
         return shown
     }
 
-    fun draw(context: Context, kind: Kind, store: Store, now: LocalDateTime, widthDp: Float, heightDp: Float, dark: Boolean): Bitmap {
+    fun draw(context: Context, kind: Kind, store: Store, now: LocalDateTime, widthDp: Float, heightDp: Float, dark: Boolean,
+             taps: MutableList<Tap>? = null): Bitmap {
         val density = context.resources.displayMetrics.density
-        val ink = Ink(context, density, dark)
+        val ink = Ink(context, density, dark, taps)
         val width = (widthDp * density).toInt().coerceAtLeast(1)
         val height = (heightDp * density).toInt().coerceAtLeast(1)
         val bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
@@ -194,6 +215,7 @@ object WidgetArt {
                 val cx = pad + column * c + column / 2
                 val cy = top + row * (r + 1) + row / 2
                 val isToday = day == today
+                ink.taps?.add(Tap(RectF(cx - column / 2, cy - row / 2, cx + column / 2, cy + row / 2), Target.Day(day), Dates.text(day, year = false)))
                 if (isToday) canvas.drawCircle(cx, cy, minOf(column, row) * 0.46f, Paint(Paint.ANTI_ALIAS_FLAG).apply { color = ink.red })
                 ink.text(canvas, day.dayOfMonth.toString(), cx, cy - numberHeight / 2, 11f, if (isToday) 700 else 500,
                     if (isToday) 0xFFFFFFFF.toInt() else ink.label, column, Paint.Align.CENTER)
@@ -272,21 +294,50 @@ object CalendarWidgets {
         val store = store(context)
         val dark = (context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) == Configuration.UI_MODE_NIGHT_YES
         val now = LocalDateTime.now()
-        val open = PendingIntent.getActivity(context, 5, Intent(context, MainActivity::class.java)
-            .putExtra(MainActivity.DAY, now.toLocalDate().toString()).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK),
-            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+        val open = pending(context, WidgetArt.Target.Day(now.toLocalDate()))
         for (id in ids) {
             val options = manager.getAppWidgetOptions(id)
             // Portrait: the narrow width and the tall height the launcher reports.
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: defaultSize(kind).first
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: defaultSize(kind).second
+            val taps = mutableListOf<WidgetArt.Tap>()
             val views = RemoteViews(context.packageName, R.layout.calendar_widget).apply {
-                setImageViewBitmap(R.id.widget_picture, WidgetArt.draw(context, kind, store, now, width.toFloat(), height.toFloat(), dark))
+                setImageViewBitmap(R.id.widget_picture, WidgetArt.draw(context, kind, store, now, width.toFloat(), height.toFloat(), dark, taps))
                 setContentDescription(R.id.widget_picture, describe(kind, store, now))
                 setOnClickPendingIntent(R.id.widget_picture, open)
+                // Above the picture: one invisible area per event and day, each opening what it shows (card c43d6ed1).
+                // Placing them needs Android 12; before, the whole picture opens today as until now.
+                if (android.os.Build.VERSION.SDK_INT >= 31) for (tap in taps) addView(R.id.widget_taps, area(context, tap))
             }
             manager.updateAppWidget(id, views)
         }
+    }
+
+    /** The intent a tap sends to LiCal: an event (its id and start, the day it is shown under) or a day. */
+    fun intent(context: Context, target: WidgetArt.Target): Intent {
+        val intent = Intent(context, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        return when (target) {
+            is WidgetArt.Target.Day -> intent.putExtra(MainActivity.DAY, target.day.toString())
+                .setData(android.net.Uri.parse("lical-widget:day/${target.day}"))
+            is WidgetArt.Target.Show -> intent.putExtra(MainActivity.DAY, target.day.toString())
+                .putExtra(MainActivity.EVENT, target.item.event.id).putExtra(MainActivity.START, target.item.start)
+                // The data only tells the PendingIntents apart (one per event); LiCal reads the extras.
+                .setData(android.net.Uri.parse("lical-widget:event/${android.net.Uri.encode(target.item.key)}/${target.day}"))
+        }
+    }
+
+    private fun pending(context: Context, target: WidgetArt.Target) = PendingIntent.getActivity(context, 5, intent(context, target),
+        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+
+    @android.annotation.TargetApi(31)
+    private fun area(context: Context, tap: WidgetArt.Tap) = RemoteViews(context.packageName, R.layout.widget_tap).apply {
+        val px = android.util.TypedValue.COMPLEX_UNIT_PX
+        setViewLayoutMargin(R.id.widget_tap, RemoteViews.MARGIN_LEFT, tap.area.left.coerceAtLeast(0f), px)
+        setViewLayoutMargin(R.id.widget_tap, RemoteViews.MARGIN_TOP, tap.area.top.coerceAtLeast(0f), px)
+        setViewLayoutWidth(R.id.widget_tap, tap.area.width(), px)
+        setViewLayoutHeight(R.id.widget_tap, tap.area.height(), px)
+        setContentDescription(R.id.widget_tap, tap.label)
+        setOnClickPendingIntent(R.id.widget_tap, pending(context, tap.target))
     }
 
     private fun defaultSize(kind: WidgetArt.Kind) = when (kind) {
