@@ -300,16 +300,20 @@ object CalendarWidgets {
             // Portrait: the narrow width and the tall height the launcher reports.
             val width = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH).takeIf { it > 0 } ?: defaultSize(kind).first
             val height = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MAX_HEIGHT).takeIf { it > 0 } ?: defaultSize(kind).second
-            val taps = mutableListOf<WidgetArt.Tap>()
-            val views = RemoteViews(context.packageName, R.layout.calendar_widget).apply {
-                setImageViewBitmap(R.id.widget_picture, WidgetArt.draw(context, kind, store, now, width.toFloat(), height.toFloat(), dark, taps))
-                setContentDescription(R.id.widget_picture, describe(kind, store, now))
-                setOnClickPendingIntent(R.id.widget_picture, open)
-                // Above the picture: one invisible area per event and day, each opening what it shows (card c43d6ed1).
-                // Placing them needs Android 12; before, the whole picture opens today as until now.
-                if (android.os.Build.VERSION.SDK_INT >= 31) for (tap in taps) addView(R.id.widget_taps, area(context, tap))
-            }
-            manager.updateAppWidget(id, views)
+            manager.updateAppWidget(id, views(context, kind, store, now, width.toFloat(), height.toFloat(), dark, open))
+        }
+    }
+
+    /** One widget: the picture, and above it one invisible area per event and day, each opening what it shows
+     *  (card c43d6ed1). Placing them needs Android 12; before, the whole picture opens today as until now. */
+    internal fun views(context: Context, kind: WidgetArt.Kind, store: Store, now: LocalDateTime, widthDp: Float, heightDp: Float,
+                       dark: Boolean, open: PendingIntent = pending(context, WidgetArt.Target.Day(now.toLocalDate()))): RemoteViews {
+        val taps = mutableListOf<WidgetArt.Tap>()
+        return RemoteViews(context.packageName, R.layout.calendar_widget).apply {
+            setImageViewBitmap(R.id.widget_picture, WidgetArt.draw(context, kind, store, now, widthDp, heightDp, dark, taps))
+            setContentDescription(R.id.widget_picture, describe(kind, store, now))
+            setOnClickPendingIntent(R.id.widget_picture, open)
+            if (android.os.Build.VERSION.SDK_INT >= 31) for (tap in taps) addView(R.id.widget_taps, area(context, tap))
         }
     }
 

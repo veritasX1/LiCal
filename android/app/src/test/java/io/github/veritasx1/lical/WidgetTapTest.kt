@@ -70,6 +70,30 @@ class WidgetTapTest {
     }
 
     @Test
+    fun areasLieOverWhatTheyOpen() {
+        val store = store()
+        val views = CalendarWidgets.views(context, WidgetArt.Kind.List, store, now, 340f, 360f, false)
+        val parent = android.widget.FrameLayout(context)
+        val root = views.apply(context, parent)
+        parent.addView(root, android.view.ViewGroup.LayoutParams(1020, 1080))  // xxhdpi: 340 × 360 dp
+        parent.measure(android.view.View.MeasureSpec.makeMeasureSpec(1020, android.view.View.MeasureSpec.EXACTLY),
+            android.view.View.MeasureSpec.makeMeasureSpec(1080, android.view.View.MeasureSpec.EXACTLY))
+        parent.layout(0, 0, 1020, 1080)
+        val areas = root.findViewById<android.view.ViewGroup>(R.id.widget_taps)
+        val taps = mutableListOf<WidgetArt.Tap>()
+        WidgetArt.draw(context, WidgetArt.Kind.List, store, now, 340f, 360f, false, taps)
+        assertEquals(taps.size, areas.childCount)
+        for ((index, tap) in taps.withIndex()) {
+            val area = areas.getChildAt(index)
+            // Where the picture shows it (to the pixel) and labelled for TalkBack-less checks via uiautomator.
+            assertEquals(tap.label, tap.area.top.toInt().coerceAtLeast(0).toFloat(), area.top.toFloat(), 1.5f)
+            assertEquals(tap.label, tap.area.height(), area.height.toFloat(), 1.5f)
+            assertEquals(tap.label, area.contentDescription)
+            assertTrue(tap.label, area.hasOnClickListeners())
+        }
+    }
+
+    @Test
     fun widgetsReadTheSettingsWithoutMainActivity() {
         context.getSharedPreferences("ansicht", Context.MODE_PRIVATE).edit().putStringSet("handy-aus", setOf(DEVICE + 7)).commit()
         Settings.forget()
