@@ -10,6 +10,7 @@ gi.require_version("Pango", "1.0")
 gi.require_version("PangoCairo", "1.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, Pango, PangoCairo
+from . import dates
 from .i18n import _, language
 
 FONT = "Inter"
@@ -158,8 +159,8 @@ WEEKDAYS_LONG = (_("Montag"), _("Dienstag"), _("Mittwoch"), _("Donnerstag"), _("
 WEEKDAYS_LETTER = tuple(_("M D M D F S S").split())
 
 
-# Dates as each language writes them (de: „Montag, 5. Oktober 2026“, en: „Monday, October 5, 2026“,
-# fr: „lundi 5 octobre 2026“) – never glue „{day}. {month}“ together elsewhere.
+# Dates as each language writes them (de: „Montag, 5. Oktober 2026“, en: „Monday, 5 October 2026“, in America
+# „Monday, October 5, 2026“, fr: „lundi 5 octobre 2026“; in numbers: dates.py) – never glue „{day}. {month}“ together elsewhere.
 def short_month(month):
     name = MONTHS[month - 1]
     if len(name) <= 4:
@@ -169,11 +170,20 @@ def short_month(month):
 
 def day_month(day, short=False):
     month = short_month(day.month) if short else MONTHS[day.month - 1]
-    if language() == "en":
+    if dates.style() == "en-US":
         return f"{month} {day.day}"
+    if language() == "en":
+        return f"{day.day} {month}"
     if language() == "fr":
         return f"{'1er' if day.day == 1 and not short else day.day} {month}"
     return f"{day.day}. {month}"
+
+
+def weekday_short(day):
+    """„Mo.“ · Mon · lun."""
+    lang = language()
+    long_name = WEEKDAYS_LONG[day.weekday()]
+    return WEEKDAYS_SHORT[day.weekday()] + "." if lang == "de" else long_name[:3] + ("." if lang == "fr" else "")
 
 
 def date_text(day, weekday=True, year=True, short=False):
@@ -181,27 +191,13 @@ def date_text(day, weekday=True, year=True, short=False):
     lang = language()
     text = day_month(day, short)
     if year:
-        text += (", " if lang == "en" else " ") + str(day.year)
+        text += (", " if dates.style() == "en-US" else " ") + str(day.year)
     if weekday:
         long_name = WEEKDAYS_LONG[day.weekday()]
-        if not short:
-            name = long_name
-        elif lang == "de":
-            name = WEEKDAYS_SHORT[day.weekday()] + "."
-        else:  # Mon · lun.
-            name = long_name[:3] + ("." if lang == "fr" else "")
+        name = weekday_short(day) if short else long_name
         text = f"{name}{',' if lang != 'fr' else ''} {text}"
     return text
 
-
-def numeric_date(day, year=True):
-    """5.10.2026 · 10/5/2026 · 05/10/2026"""
-    lang = language()
-    if lang == "en":
-        return f"{day.month}/{day.day}" + (f"/{day.year}" if year else "")
-    if lang == "fr":
-        return f"{day.day:02d}/{day.month:02d}" + (f"/{day.year}" if year else "")
-    return f"{day.day}.{day.month}." + (str(day.year) if year else "")
 
 if os.environ.get("LICAL_NO_FONT") != "1":
     load_font()

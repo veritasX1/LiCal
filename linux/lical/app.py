@@ -53,7 +53,7 @@ class Application(Adw.Application):
                 text = data[:512 * 1024].decode("utf-8", "replace") if ok else ""
             except GLib.Error:
                 text = ""
-            window.ask_import(text, file.get_basename() or "Datei")
+            window.ask_import(text, file.get_basename() or _("Datei"))
 
     def do_activate(self):
         window = self.get_active_window()
@@ -62,12 +62,9 @@ class Application(Adw.Application):
             window = CalendarWindow(self, self.store or Store())
             # The calendar could not be opened or would not be sealed (card 401b90b4): say so, never quietly.
             if window.store.problem:
-                def warn():
-                    dialog = Adw.AlertDialog(heading=_("Termine geschützt"), body=window.store.problem)
-                    dialog.add_response("ok", _("OK"))
-                    dialog.present(window)
-                    return False
-                GLib.idle_add(warn)
+                GLib.idle_add(lambda: window.tell_problem() and False)
+            if window.store.older:
+                GLib.idle_add(lambda: window.tell_older() and False)
         window.present()
         if self.open_day is not None:
             day, self.open_day = self.open_day, None
@@ -113,5 +110,6 @@ def main():
         store = Store(Path(tempfile.mkdtemp(prefix="lical-demo-")) / "kalender.json")
         store.events = demo_events(date.today())
         store.save()
+        store.forget_steps()
         return Application(store, application_id=APP_ID + ".Demo").run(sys.argv[:1])
     return Application(store).run([arg for arg in sys.argv if arg != "--neuer-termin"])

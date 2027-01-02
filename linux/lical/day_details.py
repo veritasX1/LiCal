@@ -9,7 +9,7 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GObject, Gtk
 
-from . import editing, rules, theme
+from . import clock, editing, rules, theme
 from .sidebar import MiniMonth
 from .i18n import _
 
@@ -61,17 +61,21 @@ class DayDetails(Gtk.Box):
         self.label(when, ["lical-details-line"])
         if not item.get("allDay"):
             end = rules.parse(item["end"])
-            self.label(_("{date} bis {date2} Uhr", date=start.strftime('%H:%M'), date2=end.strftime('%H:%M')), ["lical-details-line"])
+            self.label(clock.span(start, end) if clock.twelve() else _("{date} bis {date2} Uhr", date=clock.text(start), date2=clock.text(end)), ["lical-details-line"])
             if item.get("zoneStart"):  # another zone (card 7a9187d6): its own times too
                 from . import settings
                 own_start, own_end = rules.parse(item["zoneStart"]), rules.parse(item["zoneEnd"])
-                self.label(_("{own_start:%H:%M} bis {own_end:%H:%M} Uhr in {zone_label}", own_start=own_start, own_end=own_end, zone_label=settings.zone_label(item['tz'])), ["lical-details-dim"])
+                self.label(_("{time} in {zone_label}", time=clock.span(own_start, own_end), zone_label=settings.zone_label(item['tz'])) if clock.twelve()
+                           else _("{own_start:%H:%M} bis {own_end:%H:%M} Uhr in {zone_label}", own_start=own_start, own_end=own_end, zone_label=settings.zone_label(item['tz'])), ["lical-details-dim"])
         else:
             self.label(_("ganztägig"), ["lical-details-line"])
         if item.get("absence"):
             self.label(editing.absence_text(item), ["lical-details-line"])
-        if item.get("rrule"):
-            self.label(_("Wiederholen: {repeat_label}", repeat_label=editing.repeat_label(item['rrule'])), ["lical-details-dim"])
+        shown, own = (rules.as_datetime(rules.parse(text)).date() for text in (item["start"], item.get("zoneStart") or item["start"]))
+        zones = () if item.get("allDay") else (item.get("tz"), rules.local_zone())
+        repeated = editing.repeat_text(item.get("rrule"), shown if shown == own else None, *zones)
+        if repeated:
+            self.label(repeated, ["lical-details-dim"])
         if item.get("location"):
             self.label(item["location"], ["lical-details-line"])
         if calendar:
@@ -96,7 +100,7 @@ class DayDetails(Gtk.Box):
             texts.append(Gtk.Label(label=item.get("title", ""), xalign=0, ellipsize=3, css_classes=["lical-details-line"]))
             start = rules.parse(item["start"])
             texts.append(Gtk.Label(label=_("ganztägig") if item.get("allDay") or isinstance(start, datetime) is False
-                                   else f"{start.strftime('%H:%M')}–{rules.parse(item['end']).strftime('%H:%M')}",
+                                   else clock.span(start, rules.parse(item['end'])),
                                    xalign=0, css_classes=["lical-details-dim"]))
             row.append(texts)
             click = Gtk.GestureClick()

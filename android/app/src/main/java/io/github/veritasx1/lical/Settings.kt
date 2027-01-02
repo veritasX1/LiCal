@@ -57,8 +57,8 @@ object Settings {
 
     /** "America/New_York" → "New York (Amerika)" – as on Ubuntu (settings.zone_label). */
     fun zoneLabel(name: String): String {
-        val regions = mapOf("Africa" to "Afrika", "America" to "Amerika", "Antarctica" to "Antarktis", "Asia" to "Asien",
-            "Atlantic" to "Atlantik", "Australia" to "Australien", "Europe" to "Europa", "Indian" to tr("Indischer Ozean"), "Pacific" to "Pazifik")
+        val regions = mapOf("Africa" to tr("Afrika"), "America" to tr("Amerika"), "Antarctica" to tr("Antarktis"), "Asia" to tr("Asien"),
+            "Atlantic" to tr("Atlantik"), "Australia" to tr("Australien"), "Europe" to tr("Europa"), "Indian" to tr("Indischer Ozean"), "Pacific" to tr("Pazifik"))
         if ('/' !in name) return name
         val region = name.substringBefore('/')
         return "${name.substringAfterLast('/').replace('_', ' ')} (${regions[region] ?: region})"

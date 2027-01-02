@@ -58,11 +58,11 @@ fun linked(text: String, color: Color) = buildAnnotatedString {
 /**
  * A tapped event like on the iPhone (card 45400a07): first what it is – title, place, day and time, calendar, notes with
  * tappable links –, „Bearbeiten“ top right opens the editor. Before, a tap went straight into editing and the notes were cut.
- * A page of its own (card 1d71cdef) like iOS 18: „‹ Mai“ and „Bearbeiten“ as plain text in the bar, Kalender and Hinweis
+ * A page of its own (card 1d71cdef) like iOS 18: „‹ Mai“ and „Bearbeiten“ as plain text in the bar, Kalender and Erinnerung
  * change right here in their pop-up menus, „Termin löschen“ is the red row at the end of the list and asks in an action sheet.
  */
 @Composable
-fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: () -> Unit) {
+fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, fromSearch: Boolean = false, onMoved: (Event) -> Unit = {}, onClose: () -> Unit) {
     val colors = palette()
     val card = if (colors.dark) Color(0xFF1C1C1E) else Color.White
     val start = Rules.parse(item.start)
@@ -81,10 +81,10 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
     Box(Modifier.fillMaxSize().background(if (colors.dark) Color.Black else Color(0xFFF2F2F7)).clickable(enabled = false) {}) {
         Column(Modifier.fillMaxSize().windowInsetsPadding(WindowInsets.statusBars).verticalScroll(rememberScrollState())) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
-                // Back to where the event was tapped, named by its month like the iPhone („‹ Mai“).
+                // Back to where the event was tapped, named by its month like the iPhone („‹ Mai“), or „Suche“ (cf07ab69).
                 BarButton(tr("Zurück"), onClose) {
                     BackChevron(colors.red)
-                    BasicText(MONTHS[start.date.monthValue - 1], style = style(17f, 400, colors.red), modifier = Modifier.padding(start = 6.dp))
+                    BasicText(if (fromSearch) tr("Suche") else MONTHS[start.date.monthValue - 1], style = style(17f, 400, colors.red), softWrap = false, modifier = Modifier.padding(start = 6.dp))
                 }
                 Box(Modifier.weight(1f))
                 if (!readOnly) BarButton(tr("Bearbeiten"), onEdit) { BasicText(tr("Bearbeiten"), style = style(17f, 400, colors.red)) }
@@ -96,10 +96,13 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
                 BasicText(Dates.text(start.date), style = style(15f, 400, colors.label), modifier = Modifier.padding(top = 10.dp))
                 val time = when {
                     item.allDay -> tr("ganztägig")
-                    start.date == end.date -> "${start.at.toLocalTime()} – ${end.at.toLocalTime()}"   // „16:00 – 17:00“ like iOS
-                    else -> tr("bis {day}, {to}", "day" to Dates.text(end.date, weekday = false), "to" to end.at.toLocalTime().toString())
+                    start.date == end.date -> Clock.range(start.at, end.at, " – ")   // „16:00 – 17:00“ like iOS
+                    else -> tr("bis {day}, {to}", "day" to Dates.text(end.date, weekday = false), "to" to Clock.text(end.at))
                 }
                 BasicText(time, style = style(15f, 400, colors.label))
+                val ownDay = item.zoneStart?.let { Rules.parse(it).date } ?: start.date
+                Editing.repeatText(item.event.rrule, start.date.takeIf { it == ownDay }, Rules.endZone(item.event))
+                    ?.let { BasicText(it, style = style(15f, 400, colors.label)) }
             }
             // The day around the event like the iPhone (card 9ce07a9f, picture 14): an hour before to an hour after.
             if (!item.allDay && start.date == end.date) Cell(card) {
@@ -107,30 +110,30 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
             }
             if (calendar != null) Cell(card) {
                 val choices = store.writableCalendars()
-                if (readOnly || choices.size < 2) Row(Modifier.padding(horizontal = 14.dp, vertical = 14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(tr("Kalender"), style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
+                if (readOnly || choices.size < 2) LabelAndValue(tr("Kalender ").trim(), Modifier.padding(horizontal = 14.dp, vertical = 14.dp)) {
                     Box(Modifier.size(12.dp).clip(CircleShape).background(colors.system(calendar.color)))
                     BasicText(calendar.name, style = style(17f, 400, colors.secondary), modifier = Modifier.padding(start = 8.dp))
-                } else MenuRow(tr("Kalender"), calendar.name, choices.map { it.name }, dot = colors.system(calendar.color),
+                } else MenuRow(tr("Kalender ").trim(), calendar.name, choices.map { it.name }, dot = colors.system(calendar.color),
                     dots = choices.map { colors.system(it.color) }) { index ->
-                    calendarId = choices[index].id
-                    store.event(item.event.id)?.let { store.put(it.copy(calendar = calendarId)) }
+                    store.event(item.event.id)?.let { store.put(it.copy(calendar = choices[index].id)) }?.let { kept ->
+                        calendarId = kept.calendar
+                        if (kept.id != item.event.id) onMoved(kept)          // between LiCal and the phone it gets another number
+                    }
                 }
             }
             if (!readOnly) Cell(card) {
                 val options = Alerts.choices(item.allDay).filter { !calendarId.startsWith(DEVICE) || it.first >= 0 }
                 val labels = listOf(tr("Ohne")) + options.map { it.second }
-                MenuRow(tr("Hinweis"), Alerts.label(alerts.getOrNull(0), item.allDay), labels, separatorAfter = setOf(0)) { index ->
+                MenuRow(tr("Erinnerung"), Alerts.label(alerts.getOrNull(0), item.allDay), labels, separatorAfter = setOf(0)) { index ->
                     val chosen = if (index == 0) null else options[index - 1].first
                     val next = if (chosen == null) emptyList() else listOf(chosen) + alerts.drop(1)
-                    store.event(item.event.id)?.let { store.put(Alerts.setAlerts(it, next)) }
-                    alerts = next.filterNotNull()
+                    if (store.event(item.event.id)?.let { store.put(Alerts.setAlerts(it, next)) } != null) alerts = next.filterNotNull()
                     if (chosen != null && !calendarId.startsWith(DEVICE) && !Reminders.mayNotify(context) && android.os.Build.VERSION.SDK_INT >= 33)
                         notifications.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                 }
             }
-            // Like the editor: a change here is a change of the whole series (Richard d03d3c6).
-            if (!readOnly && stored.rrule != null) BasicText(tr("Änderungen gelten für alle Termine dieser Serie."),
+            // Like the editor: a change here is a change of the whole series (d03d3c6).
+            if (!readOnly && stored.rrule != null) BasicText(tr("Kalender und Erinnerung gelten für alle Termine dieser Serie."),
                 style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 2.dp, bottom = 6.dp))
             if (item.event.notes.isNotBlank()) Cell(card) {
                 Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -151,7 +154,7 @@ fun EventDetails(store: Store, item: Occurrence, onEdit: () -> Unit, onClose: ()
 
 /** A small day view: the hours from one before the start to one after the end, the event as a block in its calendar's color. */
 @Composable
-private fun DayStrip(from: java.time.LocalTime, to: java.time.LocalTime, title: String, color: Color) {
+private fun DayStrip(from: java.time.LocalTime, to: java.time.LocalTime, title: String, color: Color) = InPlace(1.15f) {
     val colors = palette()
     val first = maxOf(0, from.hour - 1)
     val last = minOf(24, (if (to.minute > 0) to.hour + 1 else to.hour) + 1)
@@ -161,7 +164,7 @@ private fun DayStrip(from: java.time.LocalTime, to: java.time.LocalTime, title: 
     Box(Modifier.fillMaxWidth().height(top * 2 + hour * (last - first)).padding(horizontal = 16.dp)) {
         for (h in first..last) {
             Row(Modifier.padding(top = at(h * 60) - 9.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                BasicText("%02d:00".format(h % 24), style = style(13f, 400, colors.secondary, tabular = true), modifier = Modifier.size(width = 52.dp, height = 18.dp))
+                BasicText(Clock.hour(h % 24), style = style(13f, 400, colors.secondary, tabular = true), modifier = Modifier.size(width = 52.dp, height = 18.dp))
                 Box(Modifier.weight(1f).height(0.5.dp).background(colors.separator))
             }
         }
@@ -182,7 +185,7 @@ private fun Cell(background: Color, content: @Composable () -> Unit) {
 
 /** A text button in the bar (iOS 18): no capsule, 44 dp high. */
 @Composable
-private fun BarButton(description: String, onClick: () -> Unit, content: @Composable () -> Unit) {
+private fun BarButton(description: String, onClick: () -> Unit, content: @Composable () -> Unit) = InPlace {
     Row(Modifier.height(44.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).semantics { contentDescription = description }
         .padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) { content() }
 }

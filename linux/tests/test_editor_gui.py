@@ -34,6 +34,13 @@ def settle(seconds=0.4):
         time.sleep(0.005)
 
 
+def wait_for(condition, seconds=10):
+    """Waits for the state, not for a time: a busy computer needs longer. The assert after it says what is wrong."""
+    end = time.time() + seconds
+    while not condition() and time.time() < end:
+        settle(0.05)
+
+
 def shot(widget, name):
     if SHOTS is None:
         return
@@ -41,7 +48,11 @@ def shot(widget, name):
     width, height = widget.get_width(), widget.get_height()
     snapshot = Gtk.Snapshot()
     Gtk.WidgetPaintable.new(widget).snapshot(snapshot, width, height)
-    texture = widget.get_native().get_renderer().render_texture(snapshot.to_node(), Graphene.Rect().init(0, 0, width, height))
+    node = snapshot.to_node()
+    if node is None:          # a popover the shell has closed: the checks go on, only the picture is missing
+        print(f"kein Bild: {name} (sichtbar: {widget.get_mapped()})")
+        return
+    texture = widget.get_native().get_renderer().render_texture(node, Graphene.Rect().init(0, 0, width, height))
     texture.save_to_png(str(SHOTS / name))
 
 
@@ -98,11 +109,13 @@ class Test(app_module.Application):
         assert inspector.end_time.get_text() == "08:35"
         inspector.step("start", 1)
         assert store.events[0]["start"] == f"{day.isoformat()}T08:45"
+        if SHOTS:
+            settle(0.3)
+            shot(inspector, "inspektor.png")
         inspector.calendar.set_selected(1)
         assert store.events[0]["calendar"] == store.calendars[1]["id"]
         if SHOTS:
             settle(0.3)
-            shot(inspector, "inspektor.png")
             shot(window, "woche-mit-inspektor.png")
 
         inspector.all_day.set_active(True)
@@ -115,8 +128,61 @@ class Test(app_module.Application):
 
         inspector.repeat.set_selected(2)  # wöchentlich
         assert store.events[0]["rrule"] == "FREQ=WEEKLY"
+        # Weekdays or an end (card 9a10c497): said as they are, kept, and „Nie“ can be chosen.
+        names = lambda: [inspector.repeat.get_model().get_string(i) for i in range(inspector.repeat.get_model().get_n_items())]
+        for rule in ("FREQ=WEEKLY;BYDAY=MO,WE", "FREQ=DAILY;UNTIL=20300101T000000Z"):
+            inspector.series = dict(store.events[0], rrule=rule)
+            store.put(inspector.series)
+            inspector.show_values()
+            assert inspector.repeat.get_selected_item().get_string() == "Benutzerdefiniert" and names().count("Benutzerdefiniert") == 1, names()
+            inspector.title.set_text("Zahnarzt ")
+            settle(0.6)
+            inspector.title.set_text("Zahnarzt")
+            settle(0.6)
+            assert inspector.series["rrule"] == rule, inspector.series
+            inspector.repeat.set_selected(0)
+            assert "rrule" not in store.events[0], store.events[0]
+            wait_for(lambda: "Benutzerdefiniert" not in names())
+            assert inspector.repeat.get_selected_item().get_string() == "Nie" and "Benutzerdefiniert" not in names(), names()
+            for change in (lambda: inspector.place.set_text("Praxis " + rule[5:7]), inspector.popdown):  # and it stays so
+                change()
+                settle(0.6)
+                assert "rrule" not in store.events[0], store.events[0]
+            window.open_hit(store.occurrences(day, day + timedelta(days=1))[0])
+            settle(1.0)
+            inspector = window.inspector
+        inspector.repeat.set_selected(2)
+        assert store.events[0]["rrule"] == "FREQ=WEEKLY"
         inspector.popdown()
         settle(0.3)
+
+        # Another rule, chosen at a later occurrence: the ones before stay, one step back.
+        before = [dict(event) for event in store.events]
+        skipped = (day + timedelta(days=21)).isoformat()
+        store.put({**store.events[0], "exdates": [skipped]})
+        store._last = (None, 0.0)   # a step of its own, as after a pause
+        days = lambda: [item["start"][:10] for item in store.occurrences(day, day + timedelta(days=36))]
+        weeks = lambda *numbers: [(day + timedelta(days=7 * n)).isoformat() for n in numbers]
+        assert days() == weeks(0, 1, 2, 4, 5), days()
+        window.go_to(day + timedelta(days=7))
+        settle(0.4)
+        window.open_inspector(window.current_view(), next(item for item in store.occurrences(day + timedelta(days=7), day + timedelta(days=8))))
+        settle(0.5)
+        inspector = window.inspector
+        inspector.repeat.set_selected(0)
+        assert days() == weeks(0, 1), store.events
+        inspector.repeat.set_selected(3)   # thought better of it: every two weeks, the deleted day stays deleted
+        assert days() == weeks(0, 1, 5), store.events
+        inspector.repeat.set_selected(0)
+        inspector.popdown()
+        settle(0.5)
+        assert days() == weeks(0, 1), store.events
+        while len(store.events) > 1 and store.undo():
+            pass
+        assert days() == weeks(0, 1, 2, 4, 5), store.events
+        store.put(before[0])
+        window.go_to(day)
+        settle(0.4)
 
         # Delete only next week's occurrence of the series.
         next_week = f"{(day + timedelta(days=7)).isoformat()}T09:00"

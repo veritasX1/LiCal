@@ -958,6 +958,1175 @@
   ]
  },
  {
+  "kind": "occurrences",
+  "from": "2026-10-05",
+  "to": "2026-11-09",
+  "events": [
+   {
+    "id": "gesund",
+    "calendar": "c",
+    "title": "gesund",
+    "allDay": false,
+    "start": "2026-10-07T09:00",
+    "end": "2026-10-07T10:00",
+    "rrule": "FREQ=WEEKLY;UNTIL=20261021T235959Z"
+   },
+   {
+    "id": "until-wort",
+    "calendar": "c",
+    "title": "until-wort",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=WEEKLY;UNTIL=morgenfrueh"
+   },
+   {
+    "id": "until-monat",
+    "calendar": "c",
+    "title": "until-monat",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=20269901"
+   },
+   {
+    "id": "until-kurz",
+    "calendar": "c",
+    "title": "until-kurz",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=2026"
+   },
+   {
+    "id": "intervall-wort",
+    "calendar": "c",
+    "title": "intervall-wort",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;INTERVAL=abc"
+   },
+   {
+    "id": "intervall-riesig",
+    "calendar": "c",
+    "title": "intervall-riesig",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;INTERVAL=99999999999"
+   },
+   {
+    "id": "intervall-negativ",
+    "calendar": "c",
+    "title": "intervall-negativ",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;INTERVAL=-1"
+   },
+   {
+    "id": "intervall-weit",
+    "calendar": "c",
+    "title": "intervall-weit",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=YEARLY;INTERVAL=9000"
+   },
+   {
+    "id": "intervall-tage",
+    "calendar": "c",
+    "title": "intervall-tage",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;INTERVAL=999999999"
+   },
+   {
+    "id": "anzahl-hoch",
+    "calendar": "c",
+    "title": "anzahl-hoch",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;COUNT=²"
+   },
+   {
+    "id": "anzahl-riesig",
+    "calendar": "c",
+    "title": "anzahl-riesig",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;COUNT=99999999999"
+   },
+   {
+    "id": "anzahl-null",
+    "calendar": "c",
+    "title": "anzahl-null",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;COUNT=0"
+   },
+   {
+    "id": "anzahl-21",
+    "calendar": "c",
+    "title": "anzahl-21",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;COUNT=999999999999999999999"
+   },
+   {
+    "id": "until-jahr-0",
+    "calendar": "c",
+    "title": "until-jahr-0",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=00000101"
+   },
+   {
+    "id": "jahr-1",
+    "calendar": "c",
+    "title": "jahr-1",
+    "allDay": false,
+    "start": "0001-01-01T10:00",
+    "end": "0001-01-01T11:00",
+    "rrule": "FREQ=WEEKLY;BYDAY=MO"
+   },
+   {
+    "id": "jahr-9999",
+    "calendar": "c",
+    "title": "jahr-9999",
+    "allDay": false,
+    "start": "9999-12-31T10:00",
+    "end": "9999-12-31T11:00",
+    "rrule": "FREQ=DAILY"
+   },
+   {
+    "id": "lang",
+    "calendar": "c",
+    "title": "lang",
+    "allDay": false,
+    "start": "2026-10-06T10:00",
+    "end": "9999-12-01T11:00",
+    "rrule": "FREQ=MONTHLY"
+   },
+   {
+    "id": "lang-tage",
+    "calendar": "c",
+    "title": "lang-tage",
+    "allDay": true,
+    "start": "2026-10-06",
+    "end": "9999-12-31",
+    "rrule": "FREQ=YEARLY"
+   },
+   {
+    "id": "lang-dicht",
+    "calendar": "c",
+    "title": "lang-dicht",
+    "allDay": false,
+    "start": "2020-01-01T10:00",
+    "end": "2032-12-01T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=20260930"
+   },
+   {
+    "id": "ende-wort",
+    "calendar": "c",
+    "title": "ende-wort",
+    "allDay": false,
+    "start": "2026-10-07T12:00",
+    "end": "xx"
+   },
+   {
+    "id": "anfang-wort",
+    "calendar": "c",
+    "title": "anfang-wort",
+    "allDay": false,
+    "start": "gestern",
+    "end": "2026-10-07T12:00"
+   },
+   {
+    "id": "monat-13",
+    "calendar": "c",
+    "title": "monat-13",
+    "allDay": false,
+    "start": "2026-13-01T10:00",
+    "end": "2026-13-01T11:00"
+   }
+  ],
+  "result": [
+   [
+    "lang-dicht@2026-09-11T10:00",
+    "2026-09-11T10:00",
+    "2039-08-12T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-12T10:00",
+    "2026-09-12T10:00",
+    "2039-08-13T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-13T10:00",
+    "2026-09-13T10:00",
+    "2039-08-14T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-14T10:00",
+    "2026-09-14T10:00",
+    "2039-08-15T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-15T10:00",
+    "2026-09-15T10:00",
+    "2039-08-16T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-16T10:00",
+    "2026-09-16T10:00",
+    "2039-08-17T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-17T10:00",
+    "2026-09-17T10:00",
+    "2039-08-18T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-18T10:00",
+    "2026-09-18T10:00",
+    "2039-08-19T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-19T10:00",
+    "2026-09-19T10:00",
+    "2039-08-20T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-20T10:00",
+    "2026-09-20T10:00",
+    "2039-08-21T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-21T10:00",
+    "2026-09-21T10:00",
+    "2039-08-22T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-22T10:00",
+    "2026-09-22T10:00",
+    "2039-08-23T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-23T10:00",
+    "2026-09-23T10:00",
+    "2039-08-24T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-24T10:00",
+    "2026-09-24T10:00",
+    "2039-08-25T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-25T10:00",
+    "2026-09-25T10:00",
+    "2039-08-26T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-26T10:00",
+    "2026-09-26T10:00",
+    "2039-08-27T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-27T10:00",
+    "2026-09-27T10:00",
+    "2039-08-28T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-28T10:00",
+    "2026-09-28T10:00",
+    "2039-08-29T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-29T10:00",
+    "2026-09-29T10:00",
+    "2039-08-30T11:00"
+   ],
+   [
+    "lang-dicht@2026-09-30T10:00",
+    "2026-09-30T10:00",
+    "2039-08-31T11:00"
+   ],
+   [
+    "jahr-1@2026-10-05T10:00",
+    "2026-10-05T10:00",
+    "2026-10-05T11:00"
+   ],
+   [
+    "lang-tage@2026-10-06",
+    "2026-10-06",
+    "9999-12-31"
+   ],
+   [
+    "lang@2026-10-06T10:00",
+    "2026-10-06T10:00",
+    "9999-12-01T11:00"
+   ],
+   [
+    "gesund@2026-10-07T09:00",
+    "2026-10-07T09:00",
+    "2026-10-07T10:00"
+   ],
+   [
+    "anzahl-21@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "anzahl-hoch@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "anzahl-null@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "anzahl-riesig@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "intervall-negativ@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "intervall-riesig@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "intervall-tage@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "intervall-weit@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "intervall-wort@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "until-jahr-0@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "until-kurz@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "until-monat@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "until-wort@2026-10-07T10:00",
+    "2026-10-07T10:00",
+    "2026-10-07T11:00"
+   ],
+   [
+    "ende-wort@2026-10-07T12:00",
+    "2026-10-07T12:00",
+    "2026-10-07T12:00"
+   ],
+   [
+    "jahr-1@2026-10-12T10:00",
+    "2026-10-12T10:00",
+    "2026-10-12T11:00"
+   ],
+   [
+    "gesund@2026-10-14T09:00",
+    "2026-10-14T09:00",
+    "2026-10-14T10:00"
+   ],
+   [
+    "jahr-1@2026-10-19T10:00",
+    "2026-10-19T10:00",
+    "2026-10-19T11:00"
+   ],
+   [
+    "gesund@2026-10-21T09:00",
+    "2026-10-21T09:00",
+    "2026-10-21T10:00"
+   ],
+   [
+    "jahr-1@2026-10-26T10:00",
+    "2026-10-26T10:00",
+    "2026-10-26T11:00"
+   ],
+   [
+    "jahr-1@2026-11-02T10:00",
+    "2026-11-02T10:00",
+    "2026-11-02T11:00"
+   ],
+   [
+    "lang@2026-11-06T10:00",
+    "2026-11-06T10:00",
+    "9999-12-31T23:59"
+   ]
+  ]
+ },
+ {
+  "kind": "occurrences",
+  "from": "0001-01-01",
+  "to": "0001-01-20",
+  "events": [
+   {
+    "id": "gesund",
+    "calendar": "c",
+    "title": "gesund",
+    "allDay": false,
+    "start": "2026-10-07T09:00",
+    "end": "2026-10-07T10:00",
+    "rrule": "FREQ=WEEKLY;UNTIL=20261021T235959Z"
+   },
+   {
+    "id": "until-wort",
+    "calendar": "c",
+    "title": "until-wort",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=WEEKLY;UNTIL=morgenfrueh"
+   },
+   {
+    "id": "until-monat",
+    "calendar": "c",
+    "title": "until-monat",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=20269901"
+   },
+   {
+    "id": "until-kurz",
+    "calendar": "c",
+    "title": "until-kurz",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=2026"
+   },
+   {
+    "id": "intervall-wort",
+    "calendar": "c",
+    "title": "intervall-wort",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;INTERVAL=abc"
+   },
+   {
+    "id": "intervall-riesig",
+    "calendar": "c",
+    "title": "intervall-riesig",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;INTERVAL=99999999999"
+   },
+   {
+    "id": "intervall-negativ",
+    "calendar": "c",
+    "title": "intervall-negativ",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;INTERVAL=-1"
+   },
+   {
+    "id": "intervall-weit",
+    "calendar": "c",
+    "title": "intervall-weit",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=YEARLY;INTERVAL=9000"
+   },
+   {
+    "id": "intervall-tage",
+    "calendar": "c",
+    "title": "intervall-tage",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;INTERVAL=999999999"
+   },
+   {
+    "id": "anzahl-hoch",
+    "calendar": "c",
+    "title": "anzahl-hoch",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;COUNT=²"
+   },
+   {
+    "id": "anzahl-riesig",
+    "calendar": "c",
+    "title": "anzahl-riesig",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;COUNT=99999999999"
+   },
+   {
+    "id": "anzahl-null",
+    "calendar": "c",
+    "title": "anzahl-null",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;COUNT=0"
+   },
+   {
+    "id": "anzahl-21",
+    "calendar": "c",
+    "title": "anzahl-21",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;COUNT=999999999999999999999"
+   },
+   {
+    "id": "until-jahr-0",
+    "calendar": "c",
+    "title": "until-jahr-0",
+    "allDay": false,
+    "start": "2026-10-07T10:00",
+    "end": "2026-10-07T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=00000101"
+   },
+   {
+    "id": "jahr-1",
+    "calendar": "c",
+    "title": "jahr-1",
+    "allDay": false,
+    "start": "0001-01-01T10:00",
+    "end": "0001-01-01T11:00",
+    "rrule": "FREQ=WEEKLY;BYDAY=MO"
+   },
+   {
+    "id": "jahr-9999",
+    "calendar": "c",
+    "title": "jahr-9999",
+    "allDay": false,
+    "start": "9999-12-31T10:00",
+    "end": "9999-12-31T11:00",
+    "rrule": "FREQ=DAILY"
+   },
+   {
+    "id": "lang",
+    "calendar": "c",
+    "title": "lang",
+    "allDay": false,
+    "start": "2026-10-06T10:00",
+    "end": "9999-12-01T11:00",
+    "rrule": "FREQ=MONTHLY"
+   },
+   {
+    "id": "lang-tage",
+    "calendar": "c",
+    "title": "lang-tage",
+    "allDay": true,
+    "start": "2026-10-06",
+    "end": "9999-12-31",
+    "rrule": "FREQ=YEARLY"
+   },
+   {
+    "id": "lang-dicht",
+    "calendar": "c",
+    "title": "lang-dicht",
+    "allDay": false,
+    "start": "2020-01-01T10:00",
+    "end": "2032-12-01T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=20260930"
+   },
+   {
+    "id": "ende-wort",
+    "calendar": "c",
+    "title": "ende-wort",
+    "allDay": false,
+    "start": "2026-10-07T12:00",
+    "end": "xx"
+   },
+   {
+    "id": "anfang-wort",
+    "calendar": "c",
+    "title": "anfang-wort",
+    "allDay": false,
+    "start": "gestern",
+    "end": "2026-10-07T12:00"
+   },
+   {
+    "id": "monat-13",
+    "calendar": "c",
+    "title": "monat-13",
+    "allDay": false,
+    "start": "2026-13-01T10:00",
+    "end": "2026-13-01T11:00"
+   }
+  ],
+  "result": [
+   [
+    "jahr-1@0001-01-01T10:00",
+    "0001-01-01T10:00",
+    "0001-01-01T11:00"
+   ],
+   [
+    "jahr-1@0001-01-08T10:00",
+    "0001-01-08T10:00",
+    "0001-01-08T11:00"
+   ],
+   [
+    "jahr-1@0001-01-15T10:00",
+    "0001-01-15T10:00",
+    "0001-01-15T11:00"
+   ]
+  ]
+ },
+ {
+  "kind": "occurrences",
+  "from": "2026-12-28",
+  "to": "2027-01-04",
+  "events": [
+   {
+    "id": "taeglich",
+    "calendar": "c",
+    "title": "taeglich",
+    "allDay": false,
+    "start": "2012-01-02T09:00",
+    "end": "2012-01-02T09:30",
+    "rrule": "FREQ=DAILY"
+   },
+   {
+    "id": "werktags",
+    "calendar": "c",
+    "title": "werktags",
+    "allDay": false,
+    "start": "2006-01-04T09:00",
+    "end": "2006-01-04T09:30",
+    "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR",
+    "exdates": [
+     "2026-12-29"
+    ]
+   },
+   {
+    "id": "woechentlich",
+    "calendar": "c",
+    "title": "woechentlich",
+    "allDay": false,
+    "start": "1926-01-04T09:00",
+    "end": "1926-01-04T09:30",
+    "rrule": "FREQ=WEEKLY"
+   },
+   {
+    "id": "jeden-dritten",
+    "calendar": "c",
+    "title": "jeden-dritten",
+    "allDay": false,
+    "start": "1970-01-01T09:00",
+    "end": "1970-01-01T09:30",
+    "rrule": "FREQ=DAILY;INTERVAL=3"
+   },
+   {
+    "id": "noch-zweimal",
+    "calendar": "c",
+    "title": "noch-zweimal",
+    "allDay": false,
+    "start": "2012-01-02T09:00",
+    "end": "2012-01-02T09:30",
+    "rrule": "FREQ=DAILY;COUNT=5476"
+   },
+   {
+    "id": "gerade-vorbei",
+    "calendar": "c",
+    "title": "gerade-vorbei",
+    "allDay": false,
+    "start": "2012-01-02T09:00",
+    "end": "2012-01-02T09:30",
+    "rrule": "FREQ=DAILY;COUNT=5474"
+   },
+   {
+    "id": "werktags-anzahl",
+    "calendar": "c",
+    "title": "werktags-anzahl",
+    "allDay": false,
+    "start": "2006-01-04T09:00",
+    "end": "2006-01-04T09:30",
+    "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR;COUNT=3284"
+   },
+   {
+    "id": "ende",
+    "calendar": "c",
+    "title": "ende",
+    "allDay": false,
+    "start": "2012-01-02T09:00",
+    "end": "2012-01-02T09:30",
+    "rrule": "FREQ=DAILY;UNTIL=20261230"
+   },
+   {
+    "id": "ueber-nacht",
+    "calendar": "c",
+    "title": "ueber-nacht",
+    "allDay": false,
+    "start": "2012-01-02T09:00",
+    "end": "2012-01-05T09:30",
+    "rrule": "FREQ=DAILY;INTERVAL=2"
+   },
+   {
+    "id": "fern",
+    "calendar": "c",
+    "title": "fern",
+    "allDay": false,
+    "start": "2012-01-02T09:00",
+    "end": "2012-01-02T09:30",
+    "rrule": "FREQ=DAILY",
+    "tz": "Pacific/Auckland"
+   }
+  ],
+  "zone": "Europe/Berlin",
+  "result": [
+   [
+    "ueber-nacht@2026-12-26T09:00",
+    "2026-12-26T09:00",
+    "2026-12-29T09:30"
+   ],
+   [
+    "ende@2026-12-28T09:00",
+    "2026-12-28T09:00",
+    "2026-12-28T09:30"
+   ],
+   [
+    "noch-zweimal@2026-12-28T09:00",
+    "2026-12-28T09:00",
+    "2026-12-28T09:30"
+   ],
+   [
+    "taeglich@2026-12-28T09:00",
+    "2026-12-28T09:00",
+    "2026-12-28T09:30"
+   ],
+   [
+    "ueber-nacht@2026-12-28T09:00",
+    "2026-12-28T09:00",
+    "2026-12-31T09:30"
+   ],
+   [
+    "werktags@2026-12-28T09:00",
+    "2026-12-28T09:00",
+    "2026-12-28T09:30"
+   ],
+   [
+    "woechentlich@2026-12-28T09:00",
+    "2026-12-28T09:00",
+    "2026-12-28T09:30"
+   ],
+   [
+    "fern@2026-12-29T09:00",
+    "2026-12-28T21:00",
+    "2026-12-28T21:30"
+   ],
+   [
+    "ende@2026-12-29T09:00",
+    "2026-12-29T09:00",
+    "2026-12-29T09:30"
+   ],
+   [
+    "noch-zweimal@2026-12-29T09:00",
+    "2026-12-29T09:00",
+    "2026-12-29T09:30"
+   ],
+   [
+    "taeglich@2026-12-29T09:00",
+    "2026-12-29T09:00",
+    "2026-12-29T09:30"
+   ],
+   [
+    "fern@2026-12-30T09:00",
+    "2026-12-29T21:00",
+    "2026-12-29T21:30"
+   ],
+   [
+    "ende@2026-12-30T09:00",
+    "2026-12-30T09:00",
+    "2026-12-30T09:30"
+   ],
+   [
+    "jeden-dritten@2026-12-30T09:00",
+    "2026-12-30T09:00",
+    "2026-12-30T09:30"
+   ],
+   [
+    "taeglich@2026-12-30T09:00",
+    "2026-12-30T09:00",
+    "2026-12-30T09:30"
+   ],
+   [
+    "ueber-nacht@2026-12-30T09:00",
+    "2026-12-30T09:00",
+    "2027-01-02T09:30"
+   ],
+   [
+    "werktags@2026-12-30T09:00",
+    "2026-12-30T09:00",
+    "2026-12-30T09:30"
+   ],
+   [
+    "fern@2026-12-31T09:00",
+    "2026-12-30T21:00",
+    "2026-12-30T21:30"
+   ],
+   [
+    "taeglich@2026-12-31T09:00",
+    "2026-12-31T09:00",
+    "2026-12-31T09:30"
+   ],
+   [
+    "werktags@2026-12-31T09:00",
+    "2026-12-31T09:00",
+    "2026-12-31T09:30"
+   ],
+   [
+    "fern@2027-01-01T09:00",
+    "2026-12-31T21:00",
+    "2026-12-31T21:30"
+   ],
+   [
+    "taeglich@2027-01-01T09:00",
+    "2027-01-01T09:00",
+    "2027-01-01T09:30"
+   ],
+   [
+    "ueber-nacht@2027-01-01T09:00",
+    "2027-01-01T09:00",
+    "2027-01-04T09:30"
+   ],
+   [
+    "werktags@2027-01-01T09:00",
+    "2027-01-01T09:00",
+    "2027-01-01T09:30"
+   ],
+   [
+    "fern@2027-01-02T09:00",
+    "2027-01-01T21:00",
+    "2027-01-01T21:30"
+   ],
+   [
+    "jeden-dritten@2027-01-02T09:00",
+    "2027-01-02T09:00",
+    "2027-01-02T09:30"
+   ],
+   [
+    "taeglich@2027-01-02T09:00",
+    "2027-01-02T09:00",
+    "2027-01-02T09:30"
+   ],
+   [
+    "fern@2027-01-03T09:00",
+    "2027-01-02T21:00",
+    "2027-01-02T21:30"
+   ],
+   [
+    "taeglich@2027-01-03T09:00",
+    "2027-01-03T09:00",
+    "2027-01-03T09:30"
+   ],
+   [
+    "ueber-nacht@2027-01-03T09:00",
+    "2027-01-03T09:00",
+    "2027-01-06T09:30"
+   ],
+   [
+    "fern@2027-01-04T09:00",
+    "2027-01-03T21:00",
+    "2027-01-03T21:30"
+   ]
+  ]
+ },
+ {
+  "kind": "occurrences",
+  "from": "2027-06-28",
+  "to": "2027-07-05",
+  "events": [
+   {
+    "id": "new-york-abends",
+    "calendar": "c",
+    "title": "new-york-abends",
+    "allDay": false,
+    "start": "2027-06-28T20:00",
+    "end": "2027-06-28T21:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270701T035959Z",
+    "tz": "America/New_York"
+   },
+   {
+    "id": "berlin-nachts",
+    "calendar": "c",
+    "title": "berlin-nachts",
+    "allDay": false,
+    "start": "2027-06-28T00:30",
+    "end": "2027-06-28T01:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270629T223000Z"
+   },
+   {
+    "id": "berlin-nachts-zone",
+    "calendar": "c",
+    "title": "berlin-nachts-zone",
+    "allDay": false,
+    "start": "2027-06-28T00:30",
+    "end": "2027-06-28T01:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270629T223000Z",
+    "tz": "Europe/Berlin"
+   },
+   {
+    "id": "eine-sekunde-zu-frueh",
+    "calendar": "c",
+    "title": "eine-sekunde-zu-frueh",
+    "allDay": false,
+    "start": "2027-06-28T00:30",
+    "end": "2027-06-28T01:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270629T222959Z"
+   },
+   {
+    "id": "tagesende",
+    "calendar": "c",
+    "title": "tagesende",
+    "allDay": false,
+    "start": "2027-06-28T10:00",
+    "end": "2027-06-28T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270630T215959Z"
+   },
+   {
+    "id": "vor-dem-beginn",
+    "calendar": "c",
+    "title": "vor-dem-beginn",
+    "allDay": false,
+    "start": "2027-06-28T10:00",
+    "end": "2027-06-28T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270630T070000Z"
+   },
+   {
+    "id": "unbekannte-zone",
+    "calendar": "c",
+    "title": "unbekannte-zone",
+    "allDay": false,
+    "start": "2027-06-28T00:30",
+    "end": "2027-06-28T01:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270629T223000Z",
+    "tz": "Nirgendwo/Stadt"
+   },
+   {
+    "id": "ohne-z",
+    "calendar": "c",
+    "title": "ohne-z",
+    "allDay": false,
+    "start": "2027-06-28T10:00",
+    "end": "2027-06-28T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270630T070000"
+   },
+   {
+    "id": "nur-tag",
+    "calendar": "c",
+    "title": "nur-tag",
+    "allDay": false,
+    "start": "2027-06-28T10:00",
+    "end": "2027-06-28T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270630"
+   },
+   {
+    "id": "uhrzeit-unlesbar",
+    "calendar": "c",
+    "title": "uhrzeit-unlesbar",
+    "allDay": false,
+    "start": "2027-06-28T10:00",
+    "end": "2027-06-28T11:00",
+    "rrule": "FREQ=DAILY;UNTIL=20270630T996000Z"
+   },
+   {
+    "id": "ganztags",
+    "calendar": "c",
+    "title": "ganztags",
+    "allDay": true,
+    "start": "2027-06-28",
+    "end": "2027-06-29",
+    "rrule": "FREQ=DAILY;UNTIL=20270629T223000Z"
+   }
+  ],
+  "zone": "Europe/Berlin",
+  "result": [
+   [
+    "ganztags@2027-06-28",
+    "2027-06-28",
+    "2027-06-29"
+   ],
+   [
+    "berlin-nachts@2027-06-28T00:30",
+    "2027-06-28T00:30",
+    "2027-06-28T01:00"
+   ],
+   [
+    "berlin-nachts-zone@2027-06-28T00:30",
+    "2027-06-28T00:30",
+    "2027-06-28T01:00"
+   ],
+   [
+    "eine-sekunde-zu-frueh@2027-06-28T00:30",
+    "2027-06-28T00:30",
+    "2027-06-28T01:00"
+   ],
+   [
+    "unbekannte-zone@2027-06-28T00:30",
+    "2027-06-28T00:30",
+    "2027-06-28T01:00"
+   ],
+   [
+    "nur-tag@2027-06-28T10:00",
+    "2027-06-28T10:00",
+    "2027-06-28T11:00"
+   ],
+   [
+    "ohne-z@2027-06-28T10:00",
+    "2027-06-28T10:00",
+    "2027-06-28T11:00"
+   ],
+   [
+    "tagesende@2027-06-28T10:00",
+    "2027-06-28T10:00",
+    "2027-06-28T11:00"
+   ],
+   [
+    "uhrzeit-unlesbar@2027-06-28T10:00",
+    "2027-06-28T10:00",
+    "2027-06-28T11:00"
+   ],
+   [
+    "vor-dem-beginn@2027-06-28T10:00",
+    "2027-06-28T10:00",
+    "2027-06-28T11:00"
+   ],
+   [
+    "ganztags@2027-06-29",
+    "2027-06-29",
+    "2027-06-30"
+   ],
+   [
+    "berlin-nachts@2027-06-29T00:30",
+    "2027-06-29T00:30",
+    "2027-06-29T01:00"
+   ],
+   [
+    "berlin-nachts-zone@2027-06-29T00:30",
+    "2027-06-29T00:30",
+    "2027-06-29T01:00"
+   ],
+   [
+    "eine-sekunde-zu-frueh@2027-06-29T00:30",
+    "2027-06-29T00:30",
+    "2027-06-29T01:00"
+   ],
+   [
+    "unbekannte-zone@2027-06-29T00:30",
+    "2027-06-29T00:30",
+    "2027-06-29T01:00"
+   ],
+   [
+    "new-york-abends@2027-06-28T20:00",
+    "2027-06-29T02:00",
+    "2027-06-29T03:00"
+   ],
+   [
+    "nur-tag@2027-06-29T10:00",
+    "2027-06-29T10:00",
+    "2027-06-29T11:00"
+   ],
+   [
+    "ohne-z@2027-06-29T10:00",
+    "2027-06-29T10:00",
+    "2027-06-29T11:00"
+   ],
+   [
+    "tagesende@2027-06-29T10:00",
+    "2027-06-29T10:00",
+    "2027-06-29T11:00"
+   ],
+   [
+    "uhrzeit-unlesbar@2027-06-29T10:00",
+    "2027-06-29T10:00",
+    "2027-06-29T11:00"
+   ],
+   [
+    "vor-dem-beginn@2027-06-29T10:00",
+    "2027-06-29T10:00",
+    "2027-06-29T11:00"
+   ],
+   [
+    "berlin-nachts@2027-06-30T00:30",
+    "2027-06-30T00:30",
+    "2027-06-30T01:00"
+   ],
+   [
+    "berlin-nachts-zone@2027-06-30T00:30",
+    "2027-06-30T00:30",
+    "2027-06-30T01:00"
+   ],
+   [
+    "unbekannte-zone@2027-06-30T00:30",
+    "2027-06-30T00:30",
+    "2027-06-30T01:00"
+   ],
+   [
+    "new-york-abends@2027-06-29T20:00",
+    "2027-06-30T02:00",
+    "2027-06-30T03:00"
+   ],
+   [
+    "nur-tag@2027-06-30T10:00",
+    "2027-06-30T10:00",
+    "2027-06-30T11:00"
+   ],
+   [
+    "ohne-z@2027-06-30T10:00",
+    "2027-06-30T10:00",
+    "2027-06-30T11:00"
+   ],
+   [
+    "tagesende@2027-06-30T10:00",
+    "2027-06-30T10:00",
+    "2027-06-30T11:00"
+   ],
+   [
+    "uhrzeit-unlesbar@2027-06-30T10:00",
+    "2027-06-30T10:00",
+    "2027-06-30T11:00"
+   ],
+   [
+    "new-york-abends@2027-06-30T20:00",
+    "2027-07-01T02:00",
+    "2027-07-01T03:00"
+   ]
+  ]
+ },
+ {
   "kind": "week_layout",
   "week": "2026-10-05",
   "events": [

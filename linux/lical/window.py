@@ -12,7 +12,7 @@ from gi.repository import Adw, Gio, GLib, Gtk
 import uuid
 from datetime import datetime
 
-from . import editing, quick, rules, theme
+from . import clock, dates, editing, holidays, quick, rules, theme
 from .inspector import Inspector, ask_delete, ask_series_change, store_series_change
 from .day_details import DayDetails
 from .month_view import MonthView
@@ -21,7 +21,7 @@ from .timeline_view import TimelineView
 from .year_view import YearView
 from .i18n import _
 
-VERSION = "0.1.0"  # as on the phone (android versionName)
+VERSION = "0.2.2"  # as on the phone (android versionName), test_angaben.py compares
 
 MODES = (("day", _("Tag")), ("week", _("Woche")), ("month", _("Monat")), ("year", _("Jahr")))
 
@@ -88,7 +88,7 @@ def describe(parsed):
             text += " – " + theme.date_text(last, year=False, short=True)
         text += _(" · ganztägig")
     else:
-        text += f" · {start.strftime('%H:%M')}–{end.strftime('%H:%M')}"
+        text += f" · {clock.span(start, end)}"
     return f"{text} · {parsed['title']}"
 
 
@@ -101,7 +101,7 @@ class CalendarWindow(Adw.ApplicationWindow):
 
         header = Adw.HeaderBar(css_classes=["lical-toolbar"])
         self.sidebar_button = Gtk.ToggleButton(icon_name="sidebar-show-symbolic", active=True, css_classes=["lical-glass", "circular"],
-                                               tooltip_text="Kalenderliste", valign=Gtk.Align.CENTER)
+                                               tooltip_text=_("Kalenderliste"), valign=Gtk.Align.CENTER)
         header.pack_start(self.sidebar_button)
         new = glass_button("list-add-symbolic", _("Neuer Termin"))
         new.connect("clicked", lambda _b: self.show_quick_add())
@@ -114,6 +114,11 @@ class CalendarWindow(Adw.ApplicationWindow):
         self.search_entry.connect("activate", lambda _e: self.open_first_hit())
         # Main menu (the Mac's menu bar): print, settings – with their shortcuts shown.
         menu = Gio.Menu()
+        edit = Gio.Menu()
+        edit.append(_("Rückgängig"), "win.undo")
+        edit.append(_("Wiederherstellen"), "win.redo")
+        menu.append_section(None, edit)
+        menu.append(_("Neuer Kalender …"), "win.new-calendar")
         menu.append(_("Drucken …"), "win.print")
         menu.append(_("Einstellungen …"), "win.preferences")
         # Hilfe and Über LiCal like LiMail (card d38290c7, LI-GESTALTUNG.md)
@@ -121,12 +126,12 @@ class CalendarWindow(Adw.ApplicationWindow):
         about.append(_("Hilfe"), "win.help")
         about.append(_("Über LiCal"), "win.about")
         menu.append_section(None, about)
-        self.menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text="Hauptmenü",
+        self.menu_button = Gtk.MenuButton(icon_name="open-menu-symbolic", menu_model=menu, tooltip_text=_("Hauptmenü"),
                                           valign=Gtk.Align.CENTER, css_classes=["flat"])
         header.pack_end(self.menu_button)
         header.pack_end(self.search_entry)
         from . import help as help_module
-        for name, run in (("print", self.show_print), ("preferences", self.show_preferences),
+        for name, run in (("undo", self.store.undo), ("redo", self.store.redo), ("new-calendar", self.new_calendar), ("print", self.show_print), ("preferences", self.show_preferences),
                           ("help", lambda: help_module.show_help(self)), ("about", lambda: help_module.show_about(self, VERSION))):
             action = Gio.SimpleAction.new(name, None)
             action.connect("activate", lambda _a, _p, run=run: run())
@@ -208,12 +213,77 @@ class CalendarWindow(Adw.ApplicationWindow):
         body.append(content)
         view = Adw.ToolbarView(content=body)
         view.add_top_bar(header)
+        # What is not on the disk (card a9fc3cdf): said as long as it is so, and tried again by itself.
+        self.unsaved_bar = Adw.Banner()
+        self.unsaved_bar.connect("button-clicked", lambda _b: self.save_again())
+        view.add_top_bar(self.unsaved_bar)
+        self._again = None
+        store.listeners.append(self.follow_saving)
+        self.problem_dialog = None
+        store.on_refused = self.tell_problem
+        self.follow_saving()
+        self.connect("close-request", lambda _w: self.ask_before_closing())
         self.set_content(view)
+        clock.watch(self.refresh)          # 12 or 24 hours, switched while LiCal is open
         store.listeners.append(self.refresh)
         # Dark appearance: a class on the window (the CSS media query does not follow Adwaita's switch).
         Adw.StyleManager.get_default().connect("notify::dark", lambda *_a: self.follow_appearance())
         self.follow_appearance()
         self.set_mode("month")
+
+    SAVE_AGAIN_SECONDS = 5
+
+    def follow_saving(self):
+        why = self.store.unsaved
+        if why == "voll":
+            self.unsaved_bar.set_title(_("Der Speicher ist voll. Deine letzten Änderungen sind noch nicht gesichert. Gib Speicherplatz frei und lass {app} so lange offen.", app="LiCal"))
+            self.unsaved_bar.set_button_label(None)
+        elif why:
+            self.unsaved_bar.set_title(_("Deine letzten Änderungen lassen sich gerade nicht sichern. Lass {app} offen und versuch es noch einmal.", app="LiCal"))
+            self.unsaved_bar.set_button_label(_("Noch einmal"))
+        self.unsaved_bar.set_revealed(bool(why))
+        if why and self._again is None:
+            self._again = GLib.timeout_add_seconds(self.SAVE_AGAIN_SECONDS, self._save_by_itself)
+
+    def _save_by_itself(self):
+        if self.store.try_again():
+            self._again = None
+            self.follow_saving()
+            return False
+        self.follow_saving()
+        return True
+
+    def save_again(self):
+        self.store.try_again()
+        self.follow_saving()
+
+    def ask_before_closing(self):
+        """True: LiCal stays open until the question is answered."""
+        if self.store.try_again():
+            return False
+        dialog = Adw.AlertDialog(heading=_("{app} trotzdem schließen?", app="LiCal"),
+                                 body=_("Deine letzten Änderungen sind noch nicht gesichert und gehen dabei verloren."))
+        dialog.add_response("stay", _("Offen lassen"))
+        dialog.add_response("close", _("Trotzdem schließen"))
+        dialog.set_response_appearance("close", Adw.ResponseAppearance.DESTRUCTIVE)
+        dialog.set_default_response("stay")
+        dialog.set_close_response("stay")
+        dialog.connect("response", lambda _d, answer: self.destroy() if answer == "close" else None)
+        dialog.present(self)
+        self.closing_dialog = dialog
+        return True
+
+    def tell_older(self):
+        """The newest file was damaged (card a9fc3cdf). „OK“ puts it aside and keeps what is shown."""
+        at = self.store.older
+        when = clock.text(at) if clock.twelve() else _("{hm} Uhr", hm=f"{at:%H:%M}")
+        day = _("von heute um {time}", time=when) if at.date() == date.today() else _("vom {day} um {time}", day=theme.date_text(at.date()), time=when)
+        dialog = Adw.AlertDialog(heading=_("Die Datei mit deinen Terminen war beschädigt."),
+                                 body=_("{app} hat den letzten guten Stand geöffnet, {when}. Was danach kam, fehlt.", app="LiCal", when=day))
+        dialog.add_response("ok", _("OK"))
+        dialog.connect("response", lambda _d, _answer: self.store.save())
+        dialog.present(self)
+        self.older_dialog = dialog
 
     def follow_appearance(self):
         if Adw.StyleManager.get_default().get_dark():
@@ -265,14 +335,13 @@ class CalendarWindow(Adw.ApplicationWindow):
         inspector.connect("closed", lambda popover: GLib.idle_add(lambda: popover.unparent() and False))
         inspector.popup()
         self.inspector = inspector
-        if not item.get("title") or item.get("title") == "Neuer Termin":
+        if editing.is_default_title(item.get("title")):
             inspector.title.grab_focus()
             inspector.title.select_region(0, -1)
 
     def open_read_only(self, view, item, area):
-        """A holiday: what it is, nothing to change (like a subscribed calendar on the Mac)."""
+        """A holiday, or any event while LiCal keeps nothing: what it is, nothing to change (like a subscribed calendar on the Mac)."""
         from gi.repository import Gdk
-        from . import holidays
         if len(area) == 5:
             in_header, x, y, w, h = area
             target = view.header if in_header else view.body
@@ -285,9 +354,14 @@ class CalendarWindow(Adw.ApplicationWindow):
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=260, margin_start=14, margin_end=14,
                       margin_top=12, margin_bottom=12)
         box.append(Gtk.Label(label=item.get("title", ""), xalign=0, wrap=True, css_classes=["lical-inspector-title"]))
-        box.append(Gtk.Label(label=theme.date_text(first) + " · " + _("ganztägig"),
+        box.append(Gtk.Label(label=theme.date_text(first) + " · " + (_("ganztägig") if item.get("allDay", True) else clock.span(first, rules.parse(item["end"]))),
                              xalign=0, css_classes=["lical-inspector-label"]))
-        box.append(Gtk.Label(label=_("{value} – {value2} · nur lesen", value=info['name'], value2=state if info.get('state') else _("bundesweit")), xalign=0,
+        for text in (item.get("location"), item.get("notes")):
+            if text:
+                box.append(Gtk.Label(label=text, xalign=0, wrap=True, css_classes=["lical-inspector-label"]))
+        where = _("{value} – {value2} · nur lesen", value=info["name"], value2=state if info.get("state") else _("bundesweit")) if item["calendar"] == holidays.CALENDAR \
+            else f"{info['name']} · {_('nur lesen')}"
+        box.append(Gtk.Label(label=where, xalign=0,
                              css_classes=["dim-label", "caption"], margin_top=6))
         popover = Gtk.Popover(child=box, css_classes=["lical-inspector"])
         popover.set_parent(target)
@@ -298,10 +372,26 @@ class CalendarWindow(Adw.ApplicationWindow):
         self.inspector = popover
         return None
 
+    def tell_problem(self):
+        """Why LiCal takes on nothing right now; True when that is so (card 33194901)."""
+        if not self.store.problem:
+            return False
+        if self.problem_dialog is None:
+            self.problem_dialog = dialog = Adw.AlertDialog(heading=_("Termine geschützt"), body=self.store.problem)
+            dialog.add_response("ok", _("OK"))
+            dialog.connect("closed", lambda _d: setattr(self, "problem_dialog", None))
+            dialog.present(self)
+        return True
+
     def create_event(self, day, hour=None, parsed=None):
         """＋ (plain language), a double click or a drag: a new event in the first visible calendar,
         then straight into the inspector."""
-        calendar = next((c["id"] for c in self.store.calendars if c.get("visible", True)), self.store.calendars[0]["id"])
+        if self.tell_problem():
+            return
+        own = [c for c in self.store.calendars if not self.store.is_read_only(c["id"])]
+        if not own:
+            return
+        calendar = next((c for c in own if c.get("visible", True)), own[0])["id"]
         event = editing.new_event(day, datetime.now(), calendar, uuid.uuid4().hex, hour)
         if parsed:
             event.update(parsed)
@@ -332,7 +422,7 @@ class CalendarWindow(Adw.ApplicationWindow):
 
     def delete_occurrence(self, event_id, occurrence_start):
         series = next((event for event in self.store.events if event["id"] == event_id), None)
-        if series is None:
+        if series is None or self.store.is_read_only(series.get("calendar")):      # only to read, also with the Delete key (0865d4bc)
             return
         if not series.get("rrule"):
             self.store.delete(event_id)
@@ -341,7 +431,9 @@ class CalendarWindow(Adw.ApplicationWindow):
         def choice(response):
             if response == "one":
                 self.store.put(editing.skip_occurrence(series, occurrence_start))
-            elif response == "all":
+            elif response == "future" and (rest := editing.end_series(series, occurrence_start)):
+                self.store.put(rest)
+            elif response in ("all", "future"):
                 self.store.delete(event_id)
         self.delete_dialog = ask_delete(self, series.get("title", ""), choice)
 
@@ -349,11 +441,13 @@ class CalendarWindow(Adw.ApplicationWindow):
 
     def show_quick_add(self):
         """A field under ＋: "Abendessen morgen um 19 Uhr"; below it what LiCal understood; Enter creates it."""
+        if self.tell_problem():
+            return
         popover = Gtk.Popover(css_classes=["lical-quick"])
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=6, width_request=340)
         for side in ("start", "end", "top", "bottom"):
             getattr(box, f"set_margin_{side}")(10)
-        entry = Gtk.Entry(placeholder_text=_("Neues Ereignis erstellen"), css_classes=["lical-quick-entry"])
+        entry = Gtk.Entry(placeholder_text=_("Neuer Termin"), css_classes=["lical-quick-entry"])
         hint = Gtk.Label(xalign=0, css_classes=["lical-inspector-label"], wrap=True)
         hint.set_label(_("z. B. „Abendessen morgen um 19 Uhr“ oder „Urlaub Mo–Fr“"))
         box.append(entry)
@@ -403,6 +497,13 @@ class CalendarWindow(Adw.ApplicationWindow):
                 past = rules.occurrences([event], rules.as_datetime(rules.parse(event["start"])).date(), today)
                 if past:
                     hits.append(past[-1])
+        # The computed holidays: each once, at its next date (they come every year, so nothing is past).
+        if self.store.holidays.get("visible", True):
+            seen = set()
+            for event in holidays.events(today, today + timedelta(days=364), self.store.holidays.get("state", "")):
+                if event["title"] not in seen and all(word in event["title"].lower() for word in words):
+                    seen.add(event["title"])
+                    hits.extend(rules.occurrences([event], today, today + timedelta(days=366)))
         hits.sort(key=lambda item: (rules.days_covered(item)[0] < today, rules.sort_key(item)))
         return hits
 
@@ -440,7 +541,7 @@ class CalendarWindow(Adw.ApplicationWindow):
         start = rules.parse(item["start"])
         day = rules.days_covered(item)[0]
         when = theme.date_text(day, short=True)
-        when += _(" · ganztägig") if item.get("allDay") else f" · {start.strftime('%H:%M')}"
+        when += _(" · ganztägig") if item.get("allDay") else f" · {clock.text(start)}"
         if item.get("location"):
             when += f" · {item['location']}"
         texts.append(Gtk.Label(label=when, xalign=0, ellipsize=3, css_classes=["dim-label", "caption"]))
@@ -478,9 +579,8 @@ class CalendarWindow(Adw.ApplicationWindow):
 
     def show_go_to_date(self):
         """Shift+Ctrl+T: jump to a date (typed as 24.12.2026 or 24.12.)."""
-        from .inspector import parse_date
         popover = Gtk.Popover()
-        entry = Gtk.Entry(placeholder_text=_("Gehe zu Datum (TT.MM.JJJJ)"), width_chars=24)
+        entry = Gtk.Entry(placeholder_text=dates.hint(_("Gehe zu Datum (TT.MM.JJJJ)")), width_chars=24)
         entry.set_margin_start(8)
         entry.set_margin_end(8)
         entry.set_margin_top(8)
@@ -488,7 +588,7 @@ class CalendarWindow(Adw.ApplicationWindow):
         popover.set_child(entry)
 
         def go(_entry):
-            day = parse_date(entry.get_text(), date.today())
+            day = dates.parse(entry.get_text(), date.today())
             if day:
                 popover.popdown()
                 self.go_to(day)
@@ -564,6 +664,8 @@ class CalendarWindow(Adw.ApplicationWindow):
 
     def ask_import(self, text, name):
         """An .ics file: "Termin hinzufügen?" with its title and time and the calendar to put it in."""
+        if self.tell_problem():
+            return None
         from . import ics
         found = ics.from_ics(text)
         if found is None:
@@ -575,8 +677,14 @@ class CalendarWindow(Adw.ApplicationWindow):
         first = rules.parse(found["start"])
         day = first.date() if isinstance(first, datetime) else first
         when = theme.date_text(day)
-        when += _(", ganztägig") if found["allDay"] else _(", {first:%H:%M}–{parse:%H:%M} Uhr", first=first, parse=rules.parse(found['end']))
+        when += _(", ganztägig") if found["allDay"] else f", {clock.span(first, rules.parse(found['end']))}" if clock.twelve() else _(", {first:%H:%M}–{parse:%H:%M} Uhr", first=first, parse=rules.parse(found['end']))
         body = when + (f"\n{found['location']}" if found.get("location") else "")
+        if ics.count(text) > 1:
+            body += "\n\n" + _("In dieser Datei stehen {count} Termine. LiCal kann bisher nur den ersten hinzufügen.", count=ics.count(text))
+        if ics.rule_lost(text):
+            body += "\n\n" + _("Die Wiederholung ist nicht lesbar. LiCal trägt den Termin nur einmal ein.")
+        if ics.days_lost(text):
+            body += "\n\n" + _("Einzelne Tage dieser Serie sind gestrichen, aber nicht lesbar. LiCal zeigt den Termin dort trotzdem.")
         dialog = Adw.AlertDialog(heading=_("„{value}“ hinzufügen?", value=found['title']), body=body)
         calendars = Gtk.DropDown.new_from_strings([calendar["name"] for calendar in self.store.calendars])
         visible = [i for i, calendar in enumerate(self.store.calendars) if calendar.get("visible", True)]
@@ -630,14 +738,14 @@ class CalendarWindow(Adw.ApplicationWindow):
 
     def set_calendar(self, item, calendar_id):
         series = next((event for event in self.store.events if event["id"] == item["id"]), None)
-        if series is not None and series.get("calendar") != calendar_id:
+        if series is not None and series.get("calendar") != calendar_id and not any(map(self.store.is_read_only, (series.get("calendar"), calendar_id))):
             self.store.put({**series, "calendar": calendar_id})
 
     def move_event(self, item, start=None, end=None, days=0):
         """A dragged event: new start/end (timeline) or some days later/earlier (month). A repeating
         one asks first: only this one or all after it."""
         series = next((event for event in self.store.events if event["id"] == item["id"]), None)
-        if series is None:
+        if series is None or self.store.is_read_only(series.get("calendar")):      # only to read: stays where it is (0865d4bc)
             return
         # An event in another zone is changed in its own zone (the view shows local times).
         own = rules.for_editing(item)
@@ -645,8 +753,13 @@ class CalendarWindow(Adw.ApplicationWindow):
         if days:
             moved = editing.set_start(moved, rules.parse(own["start"]) + timedelta(days=days))
         if start is not None:
-            moved = editing.set_start(moved, rules.to_event_zone(series, start))
-            moved = editing.set_end(moved, rules.to_event_zone(series, end))
+            # Moved: the length stays as stored; pulled at the edge: the start does. Both turned into the event's zone by themselves
+            # made it longer in the night the clocks change (card 0f57944b).
+            first, last = (rules.as_datetime(rules.parse(item[key])) for key in ("start", "end"))
+            if start != first:
+                moved = editing.set_start(moved, rules.to_event_zone(series, start))
+            if end - start != last - first:
+                moved = editing.set_end(moved, rules.to_event_zone(series, end))
         if series.get("rrule"):  # only this one or all after it – asked like the Mac (card cf07ab69, 4)
             self.series_dialog = ask_series_change(self, series.get("title", ""), lambda choice: store_series_change(self.store, series, own["start"], moved, choice))
             return
@@ -659,13 +772,13 @@ class CalendarWindow(Adw.ApplicationWindow):
         if not item:
             return
         series = next((event for event in self.store.events if event["id"] == item["id"]), None)
-        if series is None:
+        if series is None or self.store.is_read_only(series.get("calendar")):
             return
         own = rules.for_editing(item)
         start = rules.parse(own["start"])
         moved = editing.set_start({k: v for k, v in own.items() if k != "key"},
                                   (start + timedelta(minutes=minutes, days=days)) if not item.get("allDay") else start + timedelta(days=days or (minutes // 15) * 7))
-        if series.get("rrule"):  # only this one or all after it – asked like the Mac (card cf07ab69, 4); the selection follows (Michelle)
+        if series.get("rrule"):  # only this one or all after it – asked like the Mac (card cf07ab69, 4); the selection follows
             def answered(choice):
                 event_id = store_series_change(self.store, series, own["start"], moved, choice)
                 if event_id:
@@ -700,6 +813,9 @@ class CalendarWindow(Adw.ApplicationWindow):
                 return True
             if keyval in (Gdk.KEY_t, Gdk.KEY_T):
                 self.show_go_to_date() if shift else self.go_to(date.today())
+                return True
+            if keyval in (Gdk.KEY_z, Gdk.KEY_Z) and not isinstance(focus, (Gtk.Text, Gtk.TextView, Gtk.Entry)):
+                self.store.redo() if shift else self.store.undo()
                 return True
             if keyval in (Gdk.KEY_n, Gdk.KEY_N):
                 self.show_quick_add()
@@ -738,6 +854,11 @@ class CalendarWindow(Adw.ApplicationWindow):
         self.month_view.selected_day = day
         self.refresh()
 
+    def new_calendar(self):
+        """From the menu: the small window opens at the sidebar's heading, which is shown for it."""
+        self.sidebar_button.set_active(True)
+        GLib.idle_add(lambda: self.sidebar.new_calendar(self.sidebar.heading) and False)
+
     def select_day(self, day):
         self.day = day
         self.sidebar.mini.show(day)
@@ -750,7 +871,7 @@ class CalendarWindow(Adw.ApplicationWindow):
             self.title.set_markup(f"<b>{theme.day_month(self.day)}</b> {self.day.year}  "
                                   f"<span size='60%' foreground='#8e8e93'>{theme.WEEKDAYS_LONG[self.day.weekday()]}</span>")
         else:
-            self.title.set_markup(f"<b>{month}</b> {self.day.year}")
+            self.title.set_markup(f"<b>{month} {self.day.year}</b>")
         self.month_view.show_month(self.day)
         self.week_view.show_day(self.day)
         self.day_view.show_day(self.day)

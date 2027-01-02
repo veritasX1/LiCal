@@ -1,26 +1,19 @@
 """Alerts before events (card 91adf47e) – the choices of Apple's Calendar and when they ring. The twin of
 Alerts.kt (cases in shared/cases/alerts.json, written by tests/test_alerts.py).
 
-An event keeps "alerts": up to two numbers, minutes before its start (Apple: "Hinweis" and "Zweiter
-Hinweis"). All-day events count from midnight of their first day, so "Am Tag des Ereignisses (9:00)"
+An event keeps "alerts": up to two numbers, minutes before its start (Apple: "Erinnerung" and "Zweite
+Erinnerung"). All-day events count from midnight of their first day, so "Am Tag des Termins (9:00)"
 is -540 and "1 Tag vorher (9:00)" is 900."""
 
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, time
 
+from . import clock, dates
 from .rules import as_datetime, occurrences, parse
-from .i18n import _, language
+from .i18n import _
 
-
-def _numeric(day):
-    """5.10. · 10/5 · 05/10 (alerts stay free of the drawing code in theme)."""
-    if language() == "en":
-        return f"{day.month}/{day.day}"
-    if language() == "fr":
-        return f"{day.day:02d}/{day.month:02d}"
-    return f"{day.day}.{day.month}."
 
 TIMED = (
-    (0, _("Zum Zeitpunkt des Ereignisses")),
+    (0, _("Zum Zeitpunkt des Termins")),
     (5, _("5 Minuten vorher")),
     (10, _("10 Minuten vorher")),
     (15, _("15 Minuten vorher")),
@@ -32,7 +25,7 @@ TIMED = (
     (10080, _("1 Woche vorher")),
 )
 ALL_DAY = (
-    (-540, _("Am Tag des Ereignisses (9:00)")),
+    (-540, _("Am Tag des Termins (9:00)")),
     (900, _("1 Tag vorher (9:00)")),
     (2340, _("2 Tage vorher (9:00)")),
     (9540, _("1 Woche vorher (9:00)")),
@@ -41,7 +34,7 @@ MOST = 2  # like Apple: an alert and a second one
 
 
 def choices(all_day):
-    return ALL_DAY if all_day else TIMED
+    return tuple((value, text.replace("(9:00)", "(9:00\u00a0AM)")) for value, text in ALL_DAY) if all_day and clock.twelve() else ALL_DAY if all_day else TIMED
 
 
 def label(minutes, all_day):
@@ -53,11 +46,11 @@ def label(minutes, all_day):
             return text
     if all_day:  # counted from midnight of the first day
         if minutes <= 0:
-            when, clock = _("Am Tag des Ereignisses"), -minutes
+            when, at = _("Am Tag des Termins"), -minutes
         else:
             days = -(-minutes // 1440)
-            when, clock = (_("1 Tag vorher") if days == 1 else _("{days} Tage vorher", days=days)), days * 1440 - minutes
-        return f"{when} ({clock // 60}:{clock % 60:02d})"
+            when, at = (_("1 Tag vorher") if days == 1 else _("{days} Tage vorher", days=days)), days * 1440 - minutes
+        return f"{when} ({clock.text(time(at // 60, at % 60)) if clock.twelve() else f'{at // 60}:{at % 60:02d}'})"
     if minutes < 0:
         return _("{value} Minuten danach", value=-minutes)
     if minutes % 10080 == 0:
@@ -123,10 +116,10 @@ def text(alert, now):
     elif day == today + timedelta(days=1):
         when = _("Morgen")
     else:
-        when = f"{_('Mo Di Mi Do Fr Sa So').split()[day.weekday()]}, {_numeric(day)}"
+        when = f"{_('Mo Di Mi Do Fr Sa So').split()[day.weekday()]}, {dates.numeric(day, year=False)}"
     if alert["allDay"]:
         when += _(", ganztägig")
     else:
         end = parse(alert["end"])
-        when += f", {start:%H:%M}–{end:%H:%M}"
+        when += ", " + clock.span(start, end)
     return when + (f" · {alert['location']}" if alert.get("location") else "")

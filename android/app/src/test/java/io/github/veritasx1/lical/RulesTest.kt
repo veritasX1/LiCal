@@ -14,11 +14,31 @@ import java.time.LocalDate
 /** Card 93f6a101: Rules.kt gives exactly what rules.py gives – every case of shared/cases/rules.json
  *  (written by linux/tests/test_rules.py). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 class RulesTest {
     private fun cases(): JSONArray = JSONArray(File(System.getProperty("lical.cases"), "rules.json").readText())
 
     private fun events(array: JSONArray) = (0 until array.length()).map { Store.eventFrom(array.getJSONObject(it)) }
+
+    /** Card b3f5f654: a series that ends at a moment in UTC – counted in the event's zone, an end on the moment itself belongs to it. */
+    @Test
+    fun aSeriesEndsAtItsMoment() {
+        fun last(start: String, until: String, tz: String? = null, allDay: Boolean = false, zone: String = "Europe/Berlin"): String {
+            val event = Event(id = "s", calendar = "c", title = "Serie", start = start, allDay = allDay, rrule = "FREQ=DAILY;UNTIL=$until", tz = tz,
+                end = if (allDay) Rules.stamp(LocalDate.parse(start).plusDays(1)) else start)
+            return Rules.occurrences(listOf(event), LocalDate.parse("2027-06-25"), LocalDate.parse("2027-07-05"), zone).last().let { it.zoneStart ?: it.start }
+        }
+        assertEquals("2027-06-30T20:00", last("2027-06-20T20:00", "20270701T035959Z", "America/New_York"))
+        assertEquals("2027-06-30T20:00", last("2027-06-20T20:00", "20270701T035959Z", zone = "America/New_York"))
+        assertEquals("2027-06-30T00:30", last("2027-06-20T00:30", "20270629T223000Z"))
+        assertEquals("2027-06-30T10:00", last("2027-06-20T10:00", "20270630T215959Z"))
+        assertEquals("2027-06-29T10:00", last("2027-06-20T10:00", "20270630T070000Z"))
+        assertEquals("2027-06-30T10:00", last("2027-06-20T10:00", "20270630"))
+        assertEquals("2027-06-30T10:00", last("2027-06-20T10:00", "20270630T070000"))
+        assertEquals("2027-06-30T10:00", last("2027-06-20T10:00", "20270630Tunlesbar"))
+        assertEquals("2027-06-30T10:00", last("2027-06-20T10:00", "20270630T215959Z", "Nirgendwo/Stadt"))
+        assertEquals("2027-06-29", last("2027-06-20", "20270629T223000Z", allDay = true))
+    }
 
     @Test
     fun sameAsUbuntu() {
@@ -33,7 +53,8 @@ class RulesTest {
                     assertEquals(case.toString(), case.getJSONArray("result").toString(), JSONArray(weeks.map { JSONArray(it.map(Rules::stamp)) }).toString())
                 }
                 "occurrences" -> {
-                    val found = Rules.occurrences(events(case.getJSONArray("events")), LocalDate.parse(case.getString("from")), LocalDate.parse(case.getString("to")))
+                    val found = Rules.occurrences(events(case.getJSONArray("events")), LocalDate.parse(case.getString("from")), LocalDate.parse(case.getString("to")),
+                        case.optString("zone").ifEmpty { Rules.localZone() })
                     assertEquals(case.getString("from"), case.getJSONArray("result").toString(), JSONArray(found.map { JSONArray(listOf(it.key, it.start, it.end)) }).toString())
                 }
                 "week_layout" -> {

@@ -22,7 +22,9 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -34,7 +36,7 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.YearMonth
 
-private const val MONTHS_AROUND = 120
+private const val MONTHS_AROUND = 3600
 private val ROW_HEIGHT = 118.dp
 private val COMPACT_ROW_HEIGHT = 66.dp
 private val LABEL_HEIGHT = 24.dp
@@ -44,29 +46,43 @@ private const val PILLS = 4
  *  of a month carries the month's name above its 1st, as on the iPhone. */
 data class WeekRowData(val month: YearMonth, val days: List<LocalDate>, val first: Boolean)
 
-fun monthRows(center: YearMonth): List<WeekRowData> {
-    val rows = mutableListOf<WeekRowData>()
-    for (offset in -MONTHS_AROUND..MONTHS_AROUND) {
-        val month = center.plusMonths(offset.toLong())
-        Rules.monthWeeks(month.year, month.monthValue).forEachIndexed { index, days -> rows.add(WeekRowData(month, days, index == 0)) }
+/** The rows of [around] months before and after [center], each made when it is shown (card 55cdb244): the list reaches far
+ *  without building every week at the start. */
+class MonthRows(center: YearMonth, around: Int = MONTHS_AROUND) : AbstractList<WeekRowData>() {
+    private val firstMonth = maxOf(center.minusMonths(around.toLong()), YearMonth.from(FIRST_DAY))
+    private val months = java.time.temporal.ChronoUnit.MONTHS.between(firstMonth, minOf(center.plusMonths(around.toLong()), YearMonth.from(LAST_DAY))).toInt() + 1
+
+    /** The first row of each month, and the end. */
+    private val starts = IntArray(months + 1).also { starts ->
+        for (i in 0 until months) {
+            val month = firstMonth.plusMonths(i.toLong())
+            starts[i + 1] = starts[i] + (month.atDay(1).dayOfWeek.value - 1 + month.lengthOfMonth() + 6) / 7
+        }
     }
-    return rows
+    override val size get() = starts[months]
+
+    override fun get(index: Int): WeekRowData {
+        val at = starts.binarySearch(index).let { if (it >= 0) it else -it - 2 }
+        val month = firstMonth.plusMonths(at.toLong())
+        return WeekRowData(month, Rules.monthWeeks(month.year, month.monthValue)[index - starts[at]], index == starts[at])
+    }
+
+    /** The row of a month's first week, or null outside. */
+    fun firstWeek(month: YearMonth): Int? = java.time.temporal.ChronoUnit.MONTHS.between(firstMonth, month).takeIf { it in 0 until months }?.let { starts[it.toInt()] }
 }
 
-/** Month view like Apple's Calendar on the iPhone (Olaf's reference): the weeks scroll on without
+/** Month view like Apple's Calendar on the iPhone (the model): the weeks scroll on without
  *  end, each month starts on a row of its own with its name above the 1st; the large title above
  *  shows the month in view. Day numbers centered and regular, weekends gray, today white in a red
  *  circle, up to four small tinted event pills per day, "+N" for more, hairlines between the weeks. */
 @Composable
 fun MonthScreen(store: Store, focus: YearMonth, state: LazyListState, compact: Boolean = true, onVisibleMonth: (YearMonth) -> Unit, onDay: (LocalDate) -> Unit) {
-    val center = remember { YearMonth.now() }
-    val rows = remember(center) { monthRows(center) }
-    val firstWeek = remember(rows) { rows.withIndex().filter { it.value.first }.associate { it.value.month to it.index } }
+    var rows by remember { mutableStateOf(MonthRows(YearMonth.now())) }
     val visibleCallback by rememberUpdatedState(onVisibleMonth)
     val dayCallback by rememberUpdatedState(onDay)
-    val labelPx = with(androidx.compose.ui.platform.LocalDensity.current) { LABEL_HEIGHT.roundToPx() }
+    val labelPx = with(androidx.compose.ui.platform.LocalDensity.current) { (LABEL_HEIGHT * fontScale.coerceIn(1f, MOST_IN_PLACE)).roundToPx() }
     LaunchedEffect(focus) {
-        val index = firstWeek[focus] ?: return@LaunchedEffect
+        val index = rows.firstWeek(focus) ?: MonthRows(focus).let { rows = it; it.firstWeek(focus) } ?: return@LaunchedEffect   // further away: the list around it
         // Open at the month's first week; its small name stays just above (the large title says it).
         if (rows.getOrNull(state.firstVisibleItemIndex)?.month != focus || state.firstVisibleItemIndex != index) state.scrollToItem(index, labelPx)
     }
@@ -83,7 +99,7 @@ fun MonthScreen(store: Store, focus: YearMonth, state: LazyListState, compact: B
     val today = rememberNow().toLocalDate()   // changes at midnight (13cb929d)
     LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
         items(rows.size, key = { rows[it].month.toString() + rows[it].days.first() }) { index ->
-            WeekRow(store, rows[index], today, revision, compact) { dayCallback(it) }
+            InPlace { WeekRow(store, rows[index], today, revision, compact) { dayCallback(it) } }
         }
     }
 }
@@ -101,7 +117,7 @@ private fun WeekRow(store: Store, row: WeekRowData, today: LocalDate, revision: 
             val column = inMonth.indexOfFirst { it }
             // Late in the week the name would run off the screen: then it ends at the right edge instead.
             val atEnd = column >= 5
-            Row(Modifier.fillMaxWidth().height(LABEL_HEIGHT).padding(top = 2.dp, end = if (atEnd) 10.dp else 0.dp), verticalAlignment = Alignment.Bottom) {
+            Row(Modifier.fillMaxWidth().height(textWidth(LABEL_HEIGHT)).padding(top = 2.dp, end = if (atEnd) 10.dp else 0.dp), verticalAlignment = Alignment.Bottom) {
                 if (column > 0 && !atEnd) Spacer(Modifier.weight(column.toFloat()))
                 if (atEnd) Spacer(Modifier.weight(1f))
                 BasicText(MONTHS[row.month.monthValue - 1], style = style(16f, 700, if (row.month == YearMonth.from(today)) colors.red else colors.label),
@@ -161,13 +177,13 @@ private fun DayNumber(day: LocalDate, today: LocalDate, colors: Palette, compact
             day == today -> Color.White
             weekend -> colors.secondary
             else -> colors.label
-        }, tabular = true).copy(textAlign = TextAlign.Center))
+        }, tabular = true).copy(textAlign = TextAlign.Center), softWrap = false)
     }
 }
 
 /** The small weekday letters under the title (Monday first in Germany), as on the iPhone. */
 @Composable
-fun WeekdayLetters(modifier: Modifier = Modifier) {
+fun WeekdayLetters(modifier: Modifier = Modifier) = InPlace {
     val colors = palette()
     Row(modifier.fillMaxWidth().padding(vertical = 3.dp), horizontalArrangement = Arrangement.SpaceEvenly) {
         WEEKDAY_LETTERS.forEachIndexed { index, letter ->

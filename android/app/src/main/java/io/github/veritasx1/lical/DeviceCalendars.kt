@@ -112,8 +112,10 @@ class DeviceCalendars(private val context: Context) {
         })
     }
 
-    /** Write an event to a phone calendar: new (id without a number) or changed. Returns its id. */
-    fun save(event: Event): String {
+    /** Write an event to a phone calendar: new (id without a number) or changed. Returns its id; null: the phone did not take it (card 9cf62132). */
+    fun save(event: Event): String? = try { write(event) } catch (error: Exception) { null }
+
+    private fun write(event: Event): String? {
         val calendar = event.calendar.removePrefix(DEVICE).toLong()
         val values = ContentValues()
         DeviceMapping.values(event, calendar, ZoneId.systemDefault()).forEach { (key, value) ->
@@ -125,19 +127,42 @@ class DeviceCalendars(private val context: Context) {
             }
         }
         val number = event.id.removePrefix(DEVICE).toLongOrNull()
-        val id = if (number != null && event.id.startsWith(DEVICE)) {
-            context.contentResolver.update(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, number), values, null, null)
-            number
-        } else {
-            context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
+        val old = number != null && event.id.startsWith(DEVICE)
+        // Into a calendar that is gone by now the provider writes without a word, and nobody ever sees the event again: asked before and looked at after.
+        if (!takes(calendar)) return null
+        val before = if (old) event(number!!)?.calendar?.removePrefix(DEVICE)?.toLongOrNull() else null
+        val id = if (old) context.contentResolver.update(row(number!!), values, null, null).let { rows -> number.takeIf { rows > 0 } }
+            else context.contentResolver.insert(CalendarContract.Events.CONTENT_URI, values)?.lastPathSegment?.toLongOrNull()
+        if (id == null) return null
+        if (!there(id, calendar)) {          // the new one goes again, a changed one back to where it was
+            runCatching {
+                if (!old) context.contentResolver.delete(row(id), null, null)
+                else if (before != null) context.contentResolver.update(row(id), ContentValues().apply { put(CalendarContract.Events.CALENDAR_ID, before) }, null, null)
+            }
+            return null
         }
-        if (id != null) runCatching { writeReminders(id, event.alerts) }
-        return DEVICE + (id ?: "")
+        runCatching { writeReminders(id, event.alerts) }
+        return DEVICE + id
     }
 
-    fun delete(id: String) {
+    private fun row(id: Long) = ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, id)
+
+    /** Is the calendar still there? */
+    private fun takes(calendar: Long) = context.contentResolver.query(CalendarContract.Calendars.CONTENT_URI, arrayOf(CalendarContract.Calendars._ID),
+        "${CalendarContract.Calendars._ID} = ?", arrayOf(calendar.toString()), null)?.use { it.moveToFirst() } == true
+
+    /** Can the event be read, in [calendar] (null: in any)? Throws when the provider does not say. */
+    private fun there(id: Long, calendar: Long? = null): Boolean {
+        val rows = context.contentResolver.query(row(id), arrayOf(CalendarContract.Events.CALENDAR_ID, CalendarContract.Events.DELETED), null, null, null)
+            ?: throw IllegalStateException("no answer")
+        return rows.use { it.moveToFirst() && it.getInt(1) == 0 && (calendar == null || it.getLong(0) == calendar) }
+    }
+
+    /** Throws when it is still there. [only]: not when somebody changed it since – it stays then. */
+    fun delete(id: String, only: Event? = null) {
         val number = id.removePrefix(DEVICE).toLongOrNull() ?: return
-        context.contentResolver.delete(ContentUris.withAppendedId(CalendarContract.Events.CONTENT_URI, number), null, null)
+        if (only != null && event(number)?.let { it != only } == true) return
+        if (context.contentResolver.delete(row(number), null, null) == 0 && there(number)) throw IllegalStateException("not deleted")
     }
 }
 

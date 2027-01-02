@@ -15,7 +15,7 @@ import java.time.ZoneOffset
 /** Card 6e2dc488: the phone's calendar rows ↔ LiCal events, without the provider (it does not run in
  *  Robolectric): times in Berlin time, all-day in UTC, RFC 2445 durations, exceptions both ways. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 class DeviceMappingTest {
     private val berlin = ZoneId.of("Europe/Berlin")
     private fun millis(at: LocalDateTime) = at.atZone(berlin).toInstant().toEpochMilli()

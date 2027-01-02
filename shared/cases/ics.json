@@ -44,6 +44,50 @@
   "result": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//LiCal//DE\r\nBEGIN:VEVENT\r\nSUMMARY:Call New York\r\nDTSTART;TZID=America/New_York:20261019T090000\r\nDTEND;TZID=America/New_York:20261019T100000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
  },
  {
+  "kind": "to",
+  "event": {
+   "title": "Chor",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "rrule": "FREQ=WEEKLY;COUNT=20",
+   "exdates": [
+    "2027-01-11",
+    "2027-04-05"
+   ]
+  },
+  "result": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//LiCal//DE\r\nBEGIN:VEVENT\r\nSUMMARY:Chor\r\nDTSTART:20270104T090000\r\nDTEND:20270104T100000\r\nRRULE:FREQ=WEEKLY;COUNT=20\r\nEXDATE:20270111T090000,20270405T090000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ },
+ {
+  "kind": "to",
+  "event": {
+   "title": "Putzdienst",
+   "allDay": true,
+   "start": "2027-01-04",
+   "end": "2027-01-05",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2027-01-11"
+   ]
+  },
+  "result": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//LiCal//DE\r\nBEGIN:VEVENT\r\nSUMMARY:Putzdienst\r\nDTSTART;VALUE=DATE:20270104\r\nDTEND;VALUE=DATE:20270105\r\nRRULE:FREQ=WEEKLY;BYDAY=MO\r\nEXDATE;VALUE=DATE:20270111\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ },
+ {
+  "kind": "to",
+  "event": {
+   "title": "Call",
+   "allDay": false,
+   "start": "2027-01-04T20:00",
+   "end": "2027-01-04T21:00",
+   "rrule": "FREQ=WEEKLY",
+   "exdates": [
+    "2027-01-11"
+   ],
+   "tz": "America/New_York"
+  },
+  "result": "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//LiCal//DE\r\nBEGIN:VEVENT\r\nSUMMARY:Call\r\nDTSTART;TZID=America/New_York:20270104T200000\r\nDTEND;TZID=America/New_York:20270104T210000\r\nRRULE:FREQ=WEEKLY\r\nEXDATE;TZID=America/New_York:20270111T200000\r\nEND:VEVENT\r\nEND:VCALENDAR\r\n"
+ },
+ {
   "kind": "from",
   "text": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261009T180000Z\r\nDTEND:20261009T193000Z\r\nSUMMARY:Konzert im\r\n  Park\r\nEND:VEVENT\r\nEND:VCALENDAR",
   "result": {
@@ -88,5 +132,676 @@
    "start": "2026-10-10T11:00",
    "end": "2026-10-10T12:00"
   }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:gestern\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:abcdefgh\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261301T100000\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20260230\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART;VALUE=DATE:20261301\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART;VALUE=DATE:99991231\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:xx\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261301T100000\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:00010101T100000\nDTEND:00010101T110000\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "0001-01-01T10:00",
+   "end": "0001-01-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=WEEKLY;UNTIL=morgenfrueh\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;COUNT=99999999999\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;INTERVAL=abc\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=WEEKLY;UNTIL=20270101T000000Z\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00",
+   "rrule": "FREQ=WEEKLY;UNTIL=20270101T000000Z"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:00000101T100000\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART;VALUE=DATE:00000101\nEND:VEVENT",
+  "result": null
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:00000101T100000\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;COUNT=999999999999999999999\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;COUNT=0\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;UNTIL=00000101\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:Unsinn\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=HOURLY\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:INTERVAL=2\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE: \nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:freq=weekly\nEND:VEVENT",
+  "result": {
+   "title": "Probe",
+   "allDay": false,
+   "start": "2026-12-01T10:00",
+   "end": "2026-12-01T11:00",
+   "rrule": "freq=weekly"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;TZID=Europe/Berlin:20270111T090000\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin",
+   "rrule": "FREQ=WEEKLY;COUNT=9",
+   "exdates": [
+    "2027-01-11"
+   ]
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;TZID=Europe/Berlin:20270118T090000,20270111T090000\r\nEXDATE:20270125T080000Z\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin",
+   "rrule": "FREQ=WEEKLY;COUNT=9",
+   "exdates": [
+    "2027-01-11",
+    "2027-01-18",
+    "2027-01-25"
+   ]
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=America/New_York:20270104T200000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:20270112T010000Z\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T20:00",
+   "end": "2027-01-04T21:00",
+   "tz": "America/New_York",
+   "rrule": "FREQ=WEEKLY;COUNT=9",
+   "exdates": [
+    "2027-01-11"
+   ]
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=America/New_York:20270104T200000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;TZID=Europe/Berlin:20270112T020000\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T20:00",
+   "end": "2027-01-04T21:00",
+   "tz": "America/New_York",
+   "rrule": "FREQ=WEEKLY;COUNT=9",
+   "exdates": [
+    "2027-01-11"
+   ]
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART:20270104T233000Z\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:20270111T233000Z\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-05T00:30",
+   "end": "2027-01-05T01:30",
+   "rrule": "FREQ=WEEKLY;COUNT=9",
+   "exdates": [
+    "2027-01-12"
+   ]
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;VALUE=DATE:20270104\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;VALUE=DATE:20270111,20270118\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": true,
+   "start": "2027-01-04",
+   "end": "2027-01-05",
+   "rrule": "FREQ=WEEKLY;COUNT=9",
+   "exdates": [
+    "2027-01-11",
+    "2027-01-18"
+   ]
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;VALUE=DATE:20270111\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin",
+   "rrule": "FREQ=WEEKLY;COUNT=9",
+   "exdates": [
+    "2027-01-11"
+   ]
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;TZID=W. Europe Standard Time:20270111T090000\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin",
+   "rrule": "FREQ=WEEKLY;COUNT=9",
+   "exdates": [
+    "2027-01-11"
+   ]
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:morgen,20270111T090000,20271301T090000\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin",
+   "rrule": "FREQ=WEEKLY;COUNT=9",
+   "exdates": [
+    "2027-01-11"
+   ]
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:20270111T250000\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin",
+   "rrule": "FREQ=WEEKLY;COUNT=9"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:00000111\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin",
+   "rrule": "FREQ=WEEKLY;COUNT=9"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin",
+   "rrule": "FREQ=WEEKLY;COUNT=9"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nEXDATE:20270111T080000Z\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin"
+  }
+ },
+ {
+  "kind": "from",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:Unsinn\r\nEXDATE:morgen\r\nEND:VEVENT",
+  "result": {
+   "title": "Serie",
+   "allDay": false,
+   "start": "2027-01-04T09:00",
+   "end": "2027-01-04T10:00",
+   "tz": "Europe/Berlin"
+  }
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nDTSTART:20261009T180000Z\r\nDTEND:20261009T193000Z\r\nSUMMARY:Konzert im\r\n  Park\r\nEND:VEVENT\r\nEND:VCALENDAR",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Feiertag\nDTSTART;VALUE=DATE:20261003\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nDTSTART;TZID=Europe/Berlin:20261010T110000\nSUMMARY:Ohne Ende\nLOCATION:\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "kein Kalender",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nDTSTART;TZID=W. Europe Standard Time:20261010T110000\nDTEND;TZID=W. Europe Standard Time:20261010T120000\nSUMMARY:Outlook\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:gestern\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:abcdefgh\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261301T100000\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20260230\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART;VALUE=DATE:20261301\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART;VALUE=DATE:99991231\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:xx\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261301T100000\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:00010101T100000\nDTEND:00010101T110000\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=WEEKLY;UNTIL=morgenfrueh\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;COUNT=99999999999\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;INTERVAL=abc\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=WEEKLY;UNTIL=20270101T000000Z\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:00000101T100000\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART;VALUE=DATE:00000101\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:00000101T100000\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;COUNT=999999999999999999999\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;COUNT=0\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=DAILY;UNTIL=00000101\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:Unsinn\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:FREQ=HOURLY\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:INTERVAL=2\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE: \nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "lost",
+  "text": "BEGIN:VEVENT\nSUMMARY:Probe\nDTSTART:20261201T100000\nDTEND:20261201T110000\nRRULE:freq=weekly\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "count",
+  "text": "BEGIN:VCALENDAR\r\nEND:VCALENDAR",
+  "result": 0
+ },
+ {
+  "kind": "count",
+  "text": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Probe\r\nDTSTART:20261201T100000\r\nEND:VEVENT\r\nEND:VCALENDAR",
+  "result": 1
+ },
+ {
+  "kind": "count",
+  "text": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Probe\r\nDTSTART:20261201T100000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Probe\r\nDTSTART:20261201T100000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Probe\r\nDTSTART:20261201T100000\r\nEND:VEVENT\r\nEND:VCALENDAR",
+  "result": 3
+ },
+ {
+  "kind": "count",
+  "text": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Probe\r\nDTSTART:20261201T100000\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Probe\r\nDTSTART:20261201T100000\r\nRECURRENCE-ID:20261202T100000\r\nEND:VEVENT\r\nEND:VCALENDAR",
+  "result": 1
+ },
+ {
+  "kind": "count",
+  "text": "BEGIN:VCALENDAR\r\nBEGIN:VEVENT\r\nSUMMARY:Probe\r\nDTSTART:20261201T100000\r\nRRULE:FREQ=DAILY\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Probe\r\nDTSTART:20261201T100000\r\nRECURRENCE-ID;TZID=Europe/Berlin:20261202T100000\r\nEND:VEVENT\r\nBEGIN:VEVENT\r\nSUMMARY:Probe\r\nDTSTART:20261201T100000\r\nEND:VEVENT\r\nEND:VCALENDAR",
+  "result": 2
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;TZID=Europe/Berlin:20270111T090000\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;TZID=Europe/Berlin:20270118T090000,20270111T090000\r\nEXDATE:20270125T080000Z\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=America/New_York:20270104T200000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:20270112T010000Z\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=America/New_York:20270104T200000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;TZID=Europe/Berlin:20270112T020000\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART:20270104T233000Z\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:20270111T233000Z\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;VALUE=DATE:20270104\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;VALUE=DATE:20270111,20270118\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;VALUE=DATE:20270111\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE;TZID=W. Europe Standard Time:20270111T090000\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:morgen,20270111T090000,20271301T090000\r\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:20270111T250000\r\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:00000111\r\nEND:VEVENT",
+  "result": true
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:FREQ=WEEKLY;COUNT=9\r\nEXDATE:\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nEXDATE:20270111T080000Z\r\nEND:VEVENT",
+  "result": false
+ },
+ {
+  "kind": "days_lost",
+  "text": "BEGIN:VEVENT\r\nSUMMARY:Serie\r\nDTSTART;TZID=Europe/Berlin:20270104T090000\r\nRRULE:Unsinn\r\nEXDATE:morgen\r\nEND:VEVENT",
+  "result": false
  }
 ]

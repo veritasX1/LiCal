@@ -13,7 +13,7 @@ import java.time.LocalDate
 
 /** The date widget's picture: Apple's icon with the day – red weekday on top, black number, transparent corners. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class DateIconTest {
     @Test

@@ -7,7 +7,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
-/** Olaf 07.10.: „Kalender hinzufügen“ like Apple – name and color, not shared; edit; delete with its events (the last one stays). */
+/** „Kalender hinzufügen“ like Apple – name and color, not shared; edit; delete with its events (the last one stays). */
 @RunWith(RobolectricTestRunner::class)
 @org.robolectric.annotation.Config(sdk = [34])
 class CalendarsTest {

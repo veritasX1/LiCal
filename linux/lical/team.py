@@ -12,7 +12,7 @@ Twin: Team.kt (shared/cases/teamsync.json)."""
 
 import json
 
-from . import crypto, editing
+from . import crypto, editing, rules
 
 LEVELS = ("busy", "details")
 
@@ -95,8 +95,12 @@ class Stream:
             change = json.loads(crypto.open_text(self.key, op["box"], aad(self.id, *place)))
         except (crypto.CryptoError, ValueError):
             return False
-        event_id = change["event"]["id"] if change.get("kind") == "put" else change.get("id")
-        if not event_id:
+        if not isinstance(change, dict) or change.get("kind") not in ("put", "delete"):
+            return False
+        if change["kind"] == "put" and not rules.well_formed(change.get("event")):
+            return False
+        event_id = change["event"]["id"] if change["kind"] == "put" else change.get("id")
+        if not event_id or not isinstance(event_id, str):
             return False
         self.ops[place] = op
         self.clock = max(self.clock, clock)

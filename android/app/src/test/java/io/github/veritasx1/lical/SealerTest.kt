@@ -14,7 +14,7 @@ import java.io.File
  *  the first start and wiped; the sealed file names nothing of the events; a wrong key or a changed byte is refused and
  *  then nothing is written over the file; what Ubuntu seals (shared/cases/vault.json) opens here. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 class SealerTest {
     private val event = """{"id":"z","calendar":"privat","title":"Zahnarzt","allDay":false,"start":"2026-10-07T08:30","end":"2026-10-07T09:15","location":"Praxis Weber","notes":"geheim"}"""
 
@@ -32,7 +32,7 @@ class SealerTest {
         store.put(Event(id = "y", calendar = "privat", title = "Elternabend", allDay = false, start = "2026-10-08T19:00", end = "2026-10-08T20:00"))
         assertEquals(setOf("Zahnarzt", "Elternabend"), Store(plain).events.map { it.title }.toSet())
         assertFalse(plain.exists())
-        // Richard C: a plain file left next to a readable sealed one (cut off between sealing and wiping) – wiped too.
+        // a plain file left next to a readable sealed one (cut off between sealing and wiping) – wiped too.
         plain.writeText("""{"version":1,"events":[$event]}""")
         assertEquals(setOf("Zahnarzt", "Elternabend"), Store(plain).events.map { it.title }.toSet())
         assertFalse("Klartext neben der versiegelten Datei blieb liegen", plain.exists())

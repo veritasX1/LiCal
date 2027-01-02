@@ -60,6 +60,13 @@
                 <category android:name="android.intent.category.BROWSABLE" />
                 <data android:scheme="content" android:host="com.android.calendar" android:pathPrefix="/time" />
             </intent-filter>
+            <!-- Where the calendar provider is there, Android adds its type, and a filter without one does not match any more (dedc0520). -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="content" android:host="com.android.calendar" android:pathPrefix="/time" android:mimeType="time/epoch" />
+            </intent-filter>
             <!-- … and .ics files (mail attachments, downloads). -->
             <intent-filter>
                 <action android:name="android.intent.action.VIEW" />

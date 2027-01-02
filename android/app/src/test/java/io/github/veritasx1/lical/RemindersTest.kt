@@ -22,7 +22,7 @@ import java.time.ZoneId
 /** Card 91adf47e: an alert of LiCal's own event rings as a notification exactly once, missed ones
  *  after a restart too (up to six hours), the next alarm is set – and the lock screen shows only "Termin". */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 class RemindersTest {
     private val app = ApplicationProvider.getApplicationContext<Application>()
 

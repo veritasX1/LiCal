@@ -13,7 +13,7 @@ import java.time.LocalDateTime
 
 /** Card 91adf47e: Alerts.kt gives exactly what alerts.py gives – every case of shared/cases/alerts.json. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 class AlertsTest {
     private fun events(array: JSONArray) = (0 until array.length()).map { Store.eventFrom(array.getJSONObject(it)) }
 

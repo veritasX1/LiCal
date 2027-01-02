@@ -20,10 +20,10 @@ import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
 import java.time.LocalDate
 
-/** Card 061ec3b3 (Michelle): Back in „Termin bearbeiten“ closed the whole app, and „Änderungen verwerfen“ led to the day
+/** Card 061ec3b3: Back in „Termin bearbeiten“ closed the whole app, and „Änderungen verwerfen“ led to the day
  *  view. Like the iPhone, the editor closes and the details are there again – asking first when something was changed. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "de-rDE-w393dp-h852dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class BackTest {
     @get:Rule val compose = createAndroidComposeRule<ComponentActivity>()

@@ -22,7 +22,7 @@ import java.time.LocalDate
 /** Card 45400a07: a tap shows the event first – its notes whole, links tappable (limail:// back into the mail). */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "de-rDE-w393dp-h852dp-xxhdpi")
 class DetailsTest {
     @get:Rule val compose = createComposeRule()
     private val out = System.getProperty("lical.shots")
@@ -67,7 +67,7 @@ class DetailsTest {
         compose.onNodeWithText("Termin löschen").performClick()
         compose.waitForIdle()
         if (out != null) captureScreenRoboImage("$out/details-loeschen-blatt.png")
-        compose.onNodeWithText("Möchtest du diesen Termin wirklich löschen?").assertExists()
+        compose.onNodeWithText("Möchtest du diesen Termin wirklich löschen? Du kannst ihn danach nicht zurückholen.").assertExists()
         compose.onNodeWithText("Abbrechen").performClick()   // „Abbrechen“ changes nothing
         compose.waitForIdle()
         assertEquals(1, store.events.size)
@@ -106,7 +106,7 @@ class DetailsTest {
         Store(plain)   // sealed with this process' key
         val store = Store(plain, sealer = Sealer.withKey(ByteArray(32) { 7 }))
         compose.setContent { LiCalApp(store, dark = false, start = Screen.Month, startDay = LocalDate.of(2026, 10, 8)) }
-        compose.onNodeWithText("Die Kalenderdatei lässt sich nicht öffnen", substring = true).assertExists()
+        compose.onNodeWithText("Deine Termine lassen sich gerade nicht öffnen", substring = true).assertExists()
         compose.onNodeWithContentDescription("Neuer Termin").assertIsNotEnabled()
         compose.onNodeWithContentDescription("Monatsansicht wählen").assertExists()
         compose.waitForIdle()
@@ -122,12 +122,14 @@ class DetailsTest {
         }
         compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
         compose.onNodeWithText("Jour fixe").performClick()
+        compose.onNodeWithText("Jede Woche am Montag").assertExists()          // how often, under the time (card a46324f4)
+        if (out != null) captureScreenRoboImage("$out/serie-details.png")
         compose.onNodeWithText("Bearbeiten").performClick()
         compose.onNodeWithContentDescription("Titel").performTextReplacement("Jour fixe extra")
         compose.onNodeWithText("Fertig").performClick()
         compose.waitForIdle()
         if (out != null) captureScreenRoboImage("$out/serie-frage.png")
-        compose.onNodeWithText("Dies ist ein wiederholter Termin.").assertExists()
+        compose.onNodeWithText("Dieser Termin wiederholt sich.").assertExists()
         compose.onNodeWithText("Nur diesen Termin sichern").performClick()
         compose.waitForIdle()
         val single = store.events.single { it.id != "s" }

@@ -14,7 +14,7 @@ import java.time.LocalDate
 /** Card b1a0984b: the iPhone's calendar widgets drawn with the demo events – what comes next, the
  *  month, the list; light and dark. Pictures (and the widget picker's previews) with -Pshots. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "de-rDE-w411dp-h891dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WidgetArtTest {
     private val context = ApplicationProvider.getApplicationContext<android.app.Application>()

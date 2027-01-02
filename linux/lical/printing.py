@@ -11,7 +11,7 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
 
-from . import rules, theme
+from . import clock, rules, theme
 from .i18n import _
 
 MARGIN = 28          # points inside the printable area
@@ -39,7 +39,7 @@ def list_lines(store, first, last, notes):
                 if item.get("allDay") or rules.days_covered(item)[0] != rules.days_covered(item)[1]:
                     when = _("ganztägig")
                 else:
-                    when = f"{rules.parse(item['start']):%H:%M}–{rules.parse(item['end']):%H:%M}"
+                    when = clock.span(rules.parse(item["start"]), rules.parse(item["end"]))
                 detail = item.get("location", "")
                 lines.append(("event", when, item.get("title", ""), detail, store.calendar(item.get("calendar")) or {}))
                 if notes and item.get("notes"):

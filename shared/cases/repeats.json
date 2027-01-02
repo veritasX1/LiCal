@@ -1,0 +1,218 @@
+[
+ {
+  "rrule": null,
+  "day": "2027-01-15",
+  "text": null
+ },
+ {
+  "rrule": "",
+  "day": "2027-01-15",
+  "text": null
+ },
+ {
+  "rrule": "FREQ=DAILY",
+  "day": "2027-01-15",
+  "text": "Jeden Tag"
+ },
+ {
+  "rrule": "FREQ=DAILY;INTERVAL=3",
+  "day": "2027-01-15",
+  "text": "Alle 3 Tage"
+ },
+ {
+  "rrule": "FREQ=WEEKLY",
+  "day": "2027-01-15",
+  "text": "Jede Woche am Freitag"
+ },
+ {
+  "rrule": "FREQ=WEEKLY",
+  "day": null,
+  "text": "Jede Woche"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;INTERVAL=2",
+  "day": "2027-01-15",
+  "text": "Alle 2 Wochen am Freitag"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;INTERVAL=2",
+  "day": null,
+  "text": "Alle 2 Wochen"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;BYDAY=FR,MO",
+  "day": "2027-01-15",
+  "text": "Jede Woche am Montag und Freitag"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;BYDAY=MO,WE,FR;INTERVAL=2",
+  "day": "2027-01-15",
+  "text": "Alle 2 Wochen am Montag, Mittwoch und Freitag"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;BYDAY=MO,TU,WE,TH,FR,SA,SU",
+  "day": "2027-01-15",
+  "text": "Jeden Tag"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;BYDAY=XX",
+  "day": "2027-01-15",
+  "text": "Jede Woche am Freitag"
+ },
+ {
+  "rrule": "FREQ=MONTHLY",
+  "day": "2027-01-15",
+  "text": "Jeden Monat am 15."
+ },
+ {
+  "rrule": "FREQ=MONTHLY",
+  "day": null,
+  "text": "Jeden Monat"
+ },
+ {
+  "rrule": "FREQ=MONTHLY;INTERVAL=3",
+  "day": "2027-01-15",
+  "text": "Alle 3 Monate am 15."
+ },
+ {
+  "rrule": "FREQ=MONTHLY;INTERVAL=3",
+  "day": null,
+  "text": "Alle 3 Monate"
+ },
+ {
+  "rrule": "FREQ=MONTHLY;BYDAY=2TU",
+  "day": "2027-01-15",
+  "text": "Jeden Monat"
+ },
+ {
+  "rrule": "FREQ=MONTHLY;BYMONTHDAY=-1",
+  "day": "2027-01-15",
+  "text": "Jeden Monat"
+ },
+ {
+  "rrule": "FREQ=YEARLY",
+  "day": "2027-01-15",
+  "text": "Jedes Jahr am 15. Januar"
+ },
+ {
+  "rrule": "FREQ=YEARLY",
+  "day": null,
+  "text": "Jedes Jahr"
+ },
+ {
+  "rrule": "FREQ=YEARLY;INTERVAL=4",
+  "day": "2028-02-29",
+  "text": "Alle 4 Jahre am 29. Februar"
+ },
+ {
+  "rrule": "FREQ=YEARLY;INTERVAL=4",
+  "day": null,
+  "text": "Alle 4 Jahre"
+ },
+ {
+  "rrule": "FREQ=YEARLY;BYMONTH=5;BYDAY=2SU",
+  "day": "2027-05-09",
+  "text": "Jedes Jahr"
+ },
+ {
+  "rrule": "FREQ=DAILY;BYDAY=MO,TU",
+  "day": "2027-01-15",
+  "text": "Wiederholter Termin"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;BYMONTH=1",
+  "day": "2027-01-15",
+  "text": "Wiederholter Termin"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;UNTIL=20270630",
+  "day": "2027-01-15",
+  "text": "Jede Woche am Freitag, bis 30. Juni 2027"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;UNTIL=20270630T215959Z",
+  "day": "2027-01-15",
+  "text": "Jede Woche am Freitag, bis 30. Juni 2027"
+ },
+ {
+  "rrule": "FREQ=DAILY;COUNT=5",
+  "day": "2027-01-15",
+  "text": "Jeden Tag, 5-mal"
+ },
+ {
+  "rrule": "FREQ=DAILY;COUNT=1",
+  "day": "2027-01-15",
+  "text": null
+ },
+ {
+  "rrule": "FREQ=DAILY;INTERVAL=0",
+  "day": "2027-01-15",
+  "text": "Jeden Tag"
+ },
+ {
+  "rrule": "FREQ=HOURLY",
+  "day": "2027-01-15",
+  "text": null
+ },
+ {
+  "rrule": "FREQ=WEEKLY;UNTIL=20271340",
+  "day": "2027-01-15",
+  "text": null
+ },
+ {
+  "rrule": "FREQ=DAILY;COUNT=0",
+  "day": "2027-01-15",
+  "text": null
+ },
+ {
+  "rrule": "Unsinn",
+  "day": "2027-01-15",
+  "text": null
+ },
+ {
+  "rrule": "FREQ=MONTHLY",
+  "day": "2027-02-01",
+  "text": "Jeden Monat am 1."
+ },
+ {
+  "rrule": "FREQ=MONTHLY;INTERVAL=2",
+  "day": "2027-02-01",
+  "text": "Alle 2 Monate am 1."
+ },
+ {
+  "rrule": "FREQ=WEEKLY;UNTIL=20270630T220000Z",
+  "day": "2027-01-15",
+  "tz": "Europe/Berlin",
+  "text": "Jede Woche am Freitag, bis 1. Juli 2027"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;UNTIL=20270630T215959Z",
+  "day": "2027-01-15",
+  "tz": "Europe/Berlin",
+  "text": "Jede Woche am Freitag, bis 30. Juni 2027"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;UNTIL=20270701T035959Z",
+  "day": "2027-01-15",
+  "tz": "America/New_York",
+  "text": "Jede Woche am Freitag, bis 30. Juni 2027"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;UNTIL=20270630",
+  "day": "2027-01-15",
+  "tz": "Europe/Berlin",
+  "text": "Jede Woche am Freitag, bis 30. Juni 2027"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;UNTIL=20270630T220000",
+  "day": "2027-01-15",
+  "tz": "Europe/Berlin",
+  "text": "Jede Woche am Freitag, bis 30. Juni 2027"
+ },
+ {
+  "rrule": "FREQ=WEEKLY;UNTIL=20270630T996000Z",
+  "day": "2027-01-15",
+  "tz": "Europe/Berlin",
+  "text": "Jede Woche am Freitag, bis 30. Juni 2027"
+ }
+]

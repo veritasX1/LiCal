@@ -122,6 +122,11 @@ class Test(app_module.Application):
         window.show_search("")
         settle(0.2)
         assert not window.search("gibtsnicht")
+        window.store.set_holidays(visible=True)
+        assert len(window.search("weihnachtstag")) == 2 and all(hit["calendar"] == "feiertage" for hit in window.search("weihnachtstag"))
+        window.store.set_holidays(visible=False)
+        assert not window.search("weihnachtstag")
+        window.store.set_holidays(visible=True)
 
         # Ctrl+Alt+arrows: 15 minutes later, a day later.
         window.day_view.selected_key = f"{event['id']}@{event['start']}"
@@ -232,7 +237,7 @@ class Test(app_module.Application):
         assert "absence" not in store.events[0] and "deputy" not in store.events[0], store.events[0]
         inspector.popdown()
 
-        # Alerts in the inspector (card 91adf47e): "Hinweis", the second row once the first is set,
+        # Alerts in the inspector (card 91adf47e): "Erinnerung", the second row once the first is set,
         # all-day has its own choices and starts over.
         from lical import alerts
         store.put({"id": "al1", "calendar": "privat", "title": "Hinweis-Test", "allDay": False, "start": f"{saturday}T15:00", "end": f"{saturday}T16:00"})
@@ -424,6 +429,39 @@ class Test(app_module.Application):
         self.activate_action("tag", GLib.Variant("s", (saturday + timedelta(days=3)).isoformat()))
         settle(0.3)
         assert window.mode == "day" and window.day == saturday + timedelta(days=3), (window.mode, window.day)
+        # d7be15f4 (8): an event deleted with Entf comes back with Strg+Z, and goes with Strg+Umschalt+Z
+        key(Gdk.KEY_1, CTRL)
+        gone = dict(added)
+        window.go_to(date(2026, 10, 22))
+        settle(0.3)
+        window.day_view.selected_item = next(i for i in window.day_view.items if i["id"] == gone["id"])
+        window.set_focus(None)
+        key(Gdk.KEY_Delete)
+        assert not any(e["id"] == gone["id"] for e in store.events)
+        key(Gdk.KEY_z, CTRL)
+        assert next(e for e in store.events if e["id"] == gone["id"]) == gone
+        key(Gdk.KEY_Z, CTRL | Gdk.ModifierType.SHIFT_MASK)
+        assert not any(e["id"] == gone["id"] for e in store.events)
+        window.lookup_action("undo").activate(None)
+        assert next(e for e in store.events if e["id"] == gone["id"]) == gone
+        # d7be15f4 (1, 5): month and year alike bold; „Neuer Kalender“ in the menu, no row in the sidebar
+        key(Gdk.KEY_3, CTRL)
+        window.go_to(date(2026, 10, 22))
+        settle(0.2)
+        assert window.title.get_label() == "<b>Oktober 2026</b>", window.title.get_label()
+        assert not any(isinstance(w, Gtk.Button) and w.get_label() == "Neuer Kalender" for w in walk(window.sidebar))
+        window.lookup_action("new-calendar").activate(None)
+        settle(0.3)
+        entry = next(w for w in walk(window.sidebar) if isinstance(w, Gtk.Entry) and w.get_placeholder_text() == "Name des Kalenders")
+        entry.set_text("Kegeln")
+        entry.emit("activate")
+        settle(0.3)
+        assert store.calendars[-1]["name"] == "Kegeln"
+        if SHOTS:
+            key(Gdk.KEY_2, CTRL)
+            window.go_to(date.today())
+            settle(1.0)
+            shot(window, "woche.png")
         if SHOTS:
             key(Gdk.KEY_3, CTRL)
             window.go_to(date.today())

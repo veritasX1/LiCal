@@ -80,6 +80,24 @@ def _load():
     return _catalog
 
 
+_everywhere = {}
+
+
+def everywhere(text):
+    """A German text in all languages of the app: what an event was given as its title stays that when the language changes."""
+    if text not in _everywhere:
+        found = {text}
+        for code in LANGUAGES:
+            try:
+                entry = json.loads((_FOLDER / f"{code}.json").read_text(encoding="utf-8")).get(text)
+            except (OSError, ValueError):
+                continue
+            if isinstance(entry, str):
+                found.add(entry)
+        _everywhere[text] = found
+    return _everywhere[text]
+
+
 def plural_category(n, lang=None):
     lang = lang or language()
     n = abs(n)

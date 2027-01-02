@@ -15,7 +15,7 @@ import java.io.File
 /** Card ac0d1e1a, step 1: Crypto.kt and Team.kt exactly as crypto.py/team.py – every case of
  *  shared/cases/teamsync.json; and entries signed here are written for the Python test to check. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 class TeamTest {
     private val cases = File(System.getProperty("lical.cases"))
 

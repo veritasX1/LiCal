@@ -37,6 +37,19 @@ object Team {
 
     fun aad(stream: String, device: String, seq: Int) = "lical v1 $stream/$device#$seq"
 
+    private val TEXTS = listOf("title", "location", "notes", "end", "calendar", "rrule", "tz", "absence", "deputy")
+
+    /** Whether every field has the kind of value docs/DATA.md gives it – asked of what comes from somebody else (card
+     *  f4d478a9). Twin of rules.well_formed. */
+    fun wellFormed(event: Any?): Boolean {
+        if (event !is JSONObject) return false
+        if (listOf("id", "start").any { (event.opt(it) as? String).isNullOrEmpty() }) return false
+        if (runCatching { Rules.parse(event.getString("start")) }.isFailure) return false
+        fun all(key: String, right: (Any?) -> Boolean) = !event.has(key) || (event.opt(key) as? JSONArray)?.let { a -> (0 until a.length()).all { right(a.opt(it)) } } ?: false
+        return TEXTS.all { !event.has(it) || event.opt(it) is String } && (!event.has("allDay") || event.opt("allDay") is Boolean) &&
+            all("exdates") { it is String } && all("alerts") { it is Int || it is Long }
+    }
+
     /** One member's stream as a device holds it. */
     class Stream(val id: String, val owner: String, private val key: ByteArray) {
         private val ops = sortedMapOf<Pair<String, Int>, JSONObject>(compareBy({ it.first }, { it.second }))
@@ -69,6 +82,8 @@ object Team {
             if (!Crypto.verify(owner, signedBytes(id, op), op.optString("sig"))) return false
             val change = try { JSONObject(Crypto.openText(key, op.getJSONObject("box"), aad(id, place.first, place.second))) } catch (error: Exception) { return false }
             val kind = change.optString("kind")
+            if (kind != "put" && kind != "delete" || kind == "put" && !wellFormed(change.opt("event"))) return false
+            if (kind == "delete" && change.opt("id") !is String) return false
             val eventId = (if (kind == "put") change.optJSONObject("event")?.optString("id") else change.optString("id"))?.ifEmpty { null } ?: return false
             ops[place] = op
             clock = maxOf(clock, opClock)

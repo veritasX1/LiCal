@@ -37,7 +37,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 
-enum class Glyph { Back, Chevron, Search, Plus, List, Calendars, Inbox, Compact, Stacked }
+enum class Glyph { Back, Chevron, Search, Close, Plus, List, Calendars, Inbox, Compact, Stacked }
 
 /** LiCal's own symbols, drawn like SF Symbols (regular weight, round ends). */
 @Composable
@@ -59,6 +59,10 @@ private fun DrawScope.drawGlyph(glyph: Glyph, color: Color) {
         Glyph.Search -> {
             drawCircle(color, 7f * s, Offset(10.5f * s, 10.5f * s), style = stroke)
             drawPath(path(15.6f to 15.6f, 21f to 21f), color, style = Stroke(2.4f * s, cap = StrokeCap.Round))
+        }
+        Glyph.Close -> {
+            drawPath(path(5.5f to 5.5f, 18.5f to 18.5f), color, style = Stroke(2.4f * s, cap = StrokeCap.Round))
+            drawPath(path(18.5f to 5.5f, 5.5f to 18.5f), color, style = Stroke(2.4f * s, cap = StrokeCap.Round))
         }
         Glyph.Plus -> {
             drawPath(path(12f to 4f, 12f to 20f), color, style = stroke)
@@ -127,22 +131,25 @@ fun UpDownChevron(color: androidx.compose.ui.graphics.Color, modifier: Modifier 
     }
 }
 
+/** Tests set it to a time of their own. */
+internal var currentTime: () -> java.time.LocalDateTime = { java.time.LocalDateTime.now() }
+
 /** The clock for what the screens draw (card 13cb929d): it ticks on every minute change and when the app comes back to the
  *  front – the red now line moves, „today“ changes at midnight. Before, LocalTime.now() was only read while drawing. */
 @Composable
 fun rememberNow(): java.time.LocalDateTime {
-    var now by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(java.time.LocalDateTime.now()) }
+    var now by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(currentTime()) }
     androidx.compose.runtime.LaunchedEffect(Unit) {
         while (true) {
-            val current = java.time.LocalDateTime.now()
+            val current = currentTime()
             kotlinx.coroutines.delay((60 - current.second) * 1000L - current.nano / 1_000_000 + 50)
-            now = java.time.LocalDateTime.now()
+            now = currentTime()
         }
     }
     val owner = androidx.compose.ui.platform.LocalLifecycleOwner.current
     androidx.compose.runtime.DisposableEffect(owner) {
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
-            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) now = java.time.LocalDateTime.now()
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) now = currentTime()
         }
         owner.lifecycle.addObserver(observer)
         onDispose { owner.lifecycle.removeObserver(observer) }

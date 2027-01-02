@@ -13,7 +13,7 @@ from .i18n import _
 def show_preferences(window):
     dialog = Adw.PreferencesDialog(title=_("Einstellungen"))
     page = Adw.PreferencesPage(title=_("Allgemein"), icon_name="preferences-system-symbolic")
-    # Sections like LiMail (Richard/Michelle b895f806): Zeitzonen, Feiertage, Sprache – no catch-all „Erweitert“
+    # Sections like LiMail (b895f806): Zeitzonen, Feiertage, Sprache – no catch-all „Erweitert“
     time_zones = Adw.PreferencesGroup(title=_("Zeitzonen"))
     zones = Adw.SwitchRow(title=_("Zeitzonen-Unterstützung"),
                           subtitle=_("Termine können eine eigene Zeitzone haben und erscheinen in der Ortszeit dieses Computers."))

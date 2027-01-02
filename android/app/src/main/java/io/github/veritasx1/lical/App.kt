@@ -4,6 +4,7 @@ import io.github.veritasx1.lical.i18n.tr
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -11,6 +12,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.consumeWindowInsets
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -28,14 +31,17 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicText
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.graphics.Color
@@ -48,30 +54,39 @@ import java.time.YearMonth
 
 enum class Screen { Month, Day, Year }
 
-/** LiCal on the phone, like Apple's Calendar on the iPhone (Olaf's reference): year → month → day,
+/** LiCal on the phone, like Apple's Calendar on the iPhone (the model): year → month → day,
  *  a navigation bar with the red back button and ＋, a toolbar with "Heute" and "Kalender". */
 @Composable
 fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen = Screen.Month, startDay: LocalDate = LocalDate.now(),
              request: EditRequest? = null, show: Occurrence? = null) {
     val colors = remember(dark) { Palette(dark) }
     CompositionLocalProvider(LocalPalette provides colors) {
-        var screen by remember { mutableStateOf(start) }
-        var day by remember { mutableStateOf(startDay) }
-        var month by remember { mutableStateOf(YearMonth.from(startDay)) }
-        var visibleMonth by remember { mutableStateOf(YearMonth.from(startDay)) }
+        var screen by rememberSaveable { mutableStateOf(start) }
+        var day by rememberSaveable { mutableStateOf(startDay) }
+        var month by rememberSaveable { mutableStateOf(YearMonth.from(startDay)) }
+        var visibleMonth by rememberSaveable { mutableStateOf(YearMonth.from(startDay)) }
         var calendarsOpen by remember { mutableStateOf(false) }
         var mode by remember { mutableStateOf(Settings.monthMode) }
         var modeMenu by remember { mutableStateOf(false) }
         // Opened by another app ("Termin hinzufügen", an event, an .ics file): straight into the editor.
-        var editing by remember { mutableStateOf(request) }
+        var editing by rememberSaveable(saver = requestSaver(store)) { mutableStateOf(request) }
         fun create(on: LocalDate, hour: Int? = null) {
             val calendar = store.defaultCalendar()
             editing = EditRequest(Editing.newEvent(on, java.time.LocalDateTime.now(), calendar, java.util.UUID.randomUUID().toString().replace("-", ""), hour), null, true)
         }
         // A tap shows the event first (Apple; card 45400a07) – „Bearbeiten“ there opens the editor.
-        var showing by remember { mutableStateOf(show) }
+        var showing by rememberSaveable(saver = shownSaver(store)) { mutableStateOf(show) }
         // The search (card cf07ab69, 1): a page of its own; a hit opens the details above it, back returns to the hits.
         var searching by remember { mutableStateOf(false) }
+        // An event dragged in the day view (card 51385f76): a series asks first, then „Rückgängig“ for ten seconds.
+        var asking by remember { mutableStateOf<Pair<Occurrence, Int>?>(null) }
+        var moved by remember { mutableStateOf<Moves.Done?>(null) }
+        var tooLate by remember { mutableStateOf(false) }
+        LaunchedEffect(moved, tooLate) {
+            if (moved == null && !tooLate) return@LaunchedEffect
+            kotlinx.coroutines.delay(if (tooLate) 4_000 else 10_000)
+            moved = null; tooLate = false
+        }
         fun edit(item: Occurrence) {
             // A phone calendar's occurrence carries no alerts: take them from the stored event.
             val alerts = if (item.event.id.startsWith(DEVICE)) store.event(item.event.id)?.alerts ?: emptyList() else item.event.alerts
@@ -79,8 +94,20 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
             val own = Rules.forEditing(item)
             editing = EditRequest(item.event.copy(start = own.start, end = own.end, alerts = alerts), own.start, false)
         }
+        store.refused?.let { PhoneRefused(it, dark) { store.refusalSeen() } }
+        var olderSeen by remember { mutableStateOf(false) }
+        store.older?.takeIf { !olderSeen }?.let { OlderShown(it, dark) { olderSeen = true; store.save() } }
         val monthList = rememberLazyListState()
-        Box(Modifier.fillMaxSize()) {
+        // Above everything, also above details, search and editor: whoever changes something there has to see it (card 17b0dba8).
+        val warned = store.unreadable || store.notSaved != null
+        Column(Modifier.fillMaxSize().background(colors.background)) {
+        if (warned) Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars)) {
+            // The calendar file could not be opened (card 401b90b4): said plainly (b869e922), nothing is saved over it.
+            if (store.unreadable) BasicText(tr("Deine Termine lassen sich gerade nicht öffnen. LiCal hat nichts verändert und speichert nichts, bis es wieder klappt. Starte dein Handy neu und öffne LiCal noch einmal. Entferne LiCal nicht, sonst sind die Termine verloren."),
+                style = style(13f, 400, Color.White), modifier = Modifier.fillMaxWidth().background(colors.red).padding(horizontal = 16.dp, vertical = 8.dp))
+            NotSavedBar(store)
+        }
+        Box(Modifier.weight(1f).fillMaxWidth().consumeWindowInsets(if (warned) WindowInsets.statusBars else WindowInsets(0, 0, 0, 0))) {
         Column(Modifier.fillMaxSize().background(colors.background)) {
             // Navigation bar: red "‹ 2026" / "‹ Juni" back to the larger view, red ＋ on the right.
             Row(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).height(44.dp).padding(horizontal = 8.dp),
@@ -101,16 +128,13 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                     GlyphIcon(if (mode == MonthMode.Details) Glyph.List else if (mode == MonthMode.Stacked) Glyph.Stacked else Glyph.Compact,
                         if (mode == MonthMode.Details) Color.White else colors.red, 24.dp)
                 }
-                // Greyed while the calendar file cannot be opened – a new event could not be kept (Michelle b869e922).
+                // Greyed while the calendar file cannot be opened – a new event could not be kept (b869e922).
                 Box(Modifier.size(44.dp).clip(CircleShape).clickable(enabled = !store.unreadable) {
                     create(if (screen == Screen.Month && YearMonth.from(day) != visibleMonth) visibleMonth.atDay(1) else day)
                 }.semantics { contentDescription = tr("Neuer Termin") }, contentAlignment = Alignment.Center) {
                     GlyphIcon(Glyph.Plus, if (store.unreadable) colors.tertiary else colors.red, 24.dp)
                 }
             }
-            // The calendar file could not be opened (card 401b90b4): said plainly under the bar (b869e922), nothing is saved over it.
-            if (store.unreadable) BasicText(tr("Die Kalenderdatei lässt sich nicht öffnen. LiCal lässt sie unverändert und speichert keine Änderungen."),
-                style = style(13f, 400, Color.White), modifier = Modifier.fillMaxWidth().background(colors.red).padding(horizontal = 16.dp, vertical = 8.dp))
             Box(Modifier.weight(1f).fillMaxWidth()) {
                 Column(Modifier.fillMaxSize()) {
                     when (screen) {
@@ -125,29 +149,47 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
                                     onDay = { picked -> day = picked }, onMonth = { shown -> visibleMonth = shown; month = shown }, onEvent = { showing = it })
                             } else MonthScreen(store, month, monthList, mode == MonthMode.Compact, onVisibleMonth = { visibleMonth = it }) { picked -> day = picked; screen = Screen.Day }
                         }
-                        Screen.Day -> DayScreen(store, day, onEvent = { showing = it }, onSlot = { on, hour -> create(on, hour) }) { picked -> day = picked }
+                        Screen.Day -> DayScreen(store, day, onEvent = { showing = it }, onSlot = { on, hour -> create(on, hour) }, onMove = { item, minutes ->
+                            tooLate = false
+                            if (item.event.rrule == null) moved = Moves.move(store, item, minutes) else asking = item to minutes
+                        }) { picked -> day = picked }
                         Screen.Year -> YearScreen(visibleMonth.year) { picked -> month = picked; visibleMonth = picked; screen = Screen.Month }
                     }
+                }
+                if (screen == Screen.Day) {
+                    val bar = Modifier.align(Alignment.BottomCenter).padding(bottom = 14.dp)
+                    if (tooLate) MovedBar(tr("Der Termin wurde inzwischen geändert."), bar, null)
+                    else moved?.let { done -> MovedBar(tr("Termin verschoben"), bar) { moved = null; tooLate = !done.undo(store) } }
                 }
             }
             // Toolbar: "Heute" and "Kalender" in red over a hairline (Apple's "Today · Calendars · Inbox";
             // the inbox comes with invitations).
             Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
-            Row(Modifier.fillMaxWidth().background(colors.bar).windowInsetsPadding(WindowInsets.navigationBars).height(50.dp).padding(horizontal = 8.dp),
+            InPlace { Row(Modifier.fillMaxWidth().background(colors.bar).windowInsetsPadding(WindowInsets.navigationBars).height(50.dp).padding(horizontal = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                ToolbarText(tr("Heute"), Modifier.weight(1f), Alignment.CenterStart) {
+                // Larger text needs more than a third each („Calendriers“): then one at either end.
+                val ends = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f
+                ToolbarText(tr("Heute"), if (ends) Modifier else Modifier.weight(1f), Alignment.CenterStart) {
                     val today = LocalDate.now()
                     day = today
                     month = YearMonth.from(today)
                     visibleMonth = month
                     if (screen == Screen.Year) screen = Screen.Month
                 }
-                ToolbarText(tr("Kalender"), Modifier.weight(1f), Alignment.Center) { calendarsOpen = true }
-                Spacer(Modifier.weight(1f))
-            }
+                if (ends) Spacer(Modifier.weight(1f))
+                ToolbarText(tr("Kalender"), if (ends) Modifier else Modifier.weight(1f), Alignment.Center) { calendarsOpen = true }
+                if (!ends) Spacer(Modifier.weight(1f))
+            } }
         }
         Box(Modifier.fillMaxSize()) {
             if (calendarsOpen) CalendarsSheet(store) { calendarsOpen = false }
+            asking?.let { (item, minutes) ->
+                ActionSheet(listOf(tr("Nur diesen Termin sichern") to false, tr("Alle zukünftigen Termine sichern") to false),
+                    onCancel = { asking = null }, message = tr("Dieser Termin wiederholt sich.")) { index ->
+                    asking = null
+                    moved = Moves.move(store, item, minutes, onlyThis = index == 0)
+                }
+            }
             if (modeMenu) ModeMenu(mode, onClose = { modeMenu = false }) { chosen ->
                 mode = chosen
                 Settings.monthMode = chosen
@@ -156,7 +198,10 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
             if (searching) SearchScreen(store, onOpen = { showing = it }) { searching = false }
             // The details are kept while the editor is open (card 061ec3b3): „Abbrechen“, „Fertig“ and Back return to them,
             // like the iPhone. Drawn only without the editor, so Back and the texts belong to the editor alone.
-            if (editing == null) showing?.let { item -> EventDetails(store, item, onEdit = { edit(item) }) { showing = null } }
+            if (editing == null) showing?.let { item -> EventDetails(store, item, onEdit = { edit(item) }, fromSearch = searching, onMoved = { kept ->
+                val on = Rules.parse(item.start).date
+                showing = store.occurrences(on, on.plusDays(1)).firstOrNull { it.event.id == kept.id }
+            }) { showing = null } }
             editing?.let { request ->
                 EditorSheet(store, request) { saved ->
                     editing = null
@@ -176,12 +221,13 @@ fun LiCalApp(store: Store, dark: Boolean = isSystemInDarkTheme(), start: Screen 
             }
         }
         }
+        }
     }
 }
 
 /** The month's look, as a small menu under the button (iOS: Kompakt, Gestapelt, Details). */
 @Composable
-private fun ModeMenu(current: MonthMode, onClose: () -> Unit, onChoose: (MonthMode) -> Unit) {
+private fun ModeMenu(current: MonthMode, onClose: () -> Unit, onChoose: (MonthMode) -> Unit) = InPlace {
     val colors = palette()
     val card = if (colors.dark) Color(0xFF2C2C2E) else Color(0xFFF9F9F9)
     Box(Modifier.fillMaxSize().clickable(onClick = onClose)) {
@@ -201,26 +247,26 @@ private fun ModeMenu(current: MonthMode, onClose: () -> Unit, onChoose: (MonthMo
 
 /** A red back button like UIKit's: chevron and the title of the larger view. */
 @Composable
-private fun BackButton(label: String, onClick: () -> Unit) {
+private fun BackButton(label: String, onClick: () -> Unit) = InPlace {
     val colors = palette()
     Row(Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 6.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically) {
         GlyphIcon(Glyph.Back, colors.red, 20.dp)
-        BasicText(label, style = style(17f, 400, colors.red))
+        BasicText(label, style = style(17f, 400, colors.red), softWrap = false)
     }
 }
 
 @Composable
 private fun ToolbarText(label: String, modifier: Modifier, alignment: Alignment, onClick: () -> Unit) {
     val colors = palette()
-    Box(modifier.fillMaxSize(), contentAlignment = alignment) {
-        BasicText(label, style = style(17f, 400, colors.red), modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp))
+    Box(modifier.fillMaxHeight(), contentAlignment = alignment) {
+        BasicText(label, style = style(17f, 400, colors.red), softWrap = false, modifier = Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onClick).padding(horizontal = 8.dp, vertical = 10.dp))
     }
 }
 
 /** The calendars like "Kalender" on the iPhone: grouped by account – LiCal's own, then the phone's
  *  (Google via DAVx⁵, holidays …); a tap shows or hides one. The phone's calendars need Android's
- *  permission, asked only when Olaf taps "Kalender des Handys zeigen". */
+ *  permission, asked only on a tap on "Kalender des Handys zeigen". */
 @Composable
 private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
     val colors = palette()
@@ -239,6 +285,7 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                 BasicText(tr("Kalender"), style = style(20f, 700, colors.label), modifier = Modifier.weight(1f))
                 BasicText(tr("Fertig"), style = style(17f, 600, colors.red), modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(10.dp))
             }
+            NotSavedBar(store)          // a window of its own, it may cover the one behind it
             key(revision) {
                 val groups = linkedMapOf<String, List<CalendarInfo>>("LICAL" to store.calendars)
                 store.deviceCalendars.groupBy { it.account }.forEach { (account, list) ->
@@ -254,20 +301,24 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                                 val color = colors.system(calendar.color)
                                 Box(Modifier.size(24.dp).clip(CircleShape).background(if (calendar.visible) color else color.copy(alpha = 0.18f)),
                                     contentAlignment = Alignment.Center) {
-                                    if (calendar.visible) BasicText("✓", style = style(14f, 700, Color.White))
+                                    if (calendar.visible) InPlace(1f) { BasicText("✓", style = style(14f, 700, Color.White)) }
                                 }
-                                BasicText(calendar.name, style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 14.dp).weight(1f))
-                                if (store.isReadOnly(calendar.id)) BasicText(tr("nur lesen"), style = style(13f, 400, colors.secondary))
+                                Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                                    BasicText(calendar.name, style = style(17f, 400, colors.label))
+                                    if (largeText && store.isReadOnly(calendar.id)) BasicText(tr("nur lesen"), style = style(13f, 400, colors.secondary))
+                                }
+                                if (!largeText && store.isReadOnly(calendar.id)) BasicText(tr("nur lesen"), style = style(13f, 400, colors.secondary))
                                 // Like the iPhone: ⓘ opens name, color and „Kalender löschen“ – for LiCal's own calendars.
                                 if (account == "LICAL") BasicText("ⓘ", style = style(22f, 400, colors.red), modifier = Modifier.clip(CircleShape)
                                     .clickable(onClickLabel = tr("Kalender bearbeiten")) { editing = calendar }.padding(horizontal = 6.dp))
                             }
                             if (index < list.lastIndex || account == "LICAL") Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
                         }
-                        // „Kalender hinzufügen“ (Olaf 07.10.): name and color, only on this device and its own sync – not shared.
+                        // „Kalender hinzufügen“: name and color, only on this device and its own sync – not shared.
                         if (account == "LICAL") BasicText(tr("Kalender hinzufügen"), style = style(17f, 400, colors.red),
                             modifier = Modifier.fillMaxWidth().clickable { editing = CalendarInfo("", "", "blue") }.padding(horizontal = 16.dp, vertical = 12.dp))
                     }
+                    if (account == "LICAL") OnlyHere()
                 }
                 HolidaysGroup(store, card)
                 // Widgets like the iPhone's (card b1a0984b) – the launcher shows its own "Hinzufügen" dialog.
@@ -280,7 +331,7 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                             style = style(13f, 400, colors.secondary), modifier = Modifier.padding(top = 2.dp))
                     }
                     if (widgetsOpen) listOf(tr("Als Nächstes") to UpNextWidget::class.java, tr("Monat") to MonthWidget::class.java,
-                        "Liste" to ListWidget::class.java, tr("Datum (wie ein App-Symbol)") to DateWidget::class.java).forEach { (name, type) ->
+                        tr("Liste") to ListWidget::class.java, tr("Datum (wie ein App-Symbol)") to DateWidget::class.java).forEach { (name, type) ->
                         Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
                         BasicText(name, style = style(17f, 400, colors.label), modifier = Modifier.fillMaxWidth()
                             .clickable { DateWidget.pin(context, type); widgetsOpen = false }.padding(horizontal = 16.dp, vertical = 12.dp))
@@ -295,9 +346,12 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
                     Row(Modifier.fillMaxWidth().clickable { defaultOpen = !defaultOpen }.padding(horizontal = 16.dp, vertical = 12.dp),
                         verticalAlignment = Alignment.CenterVertically) {
-                        // The label stays on one line; a long name (an e-mail address) is shortened with "…".
-                        BasicText(tr("Standardkalender"), style = style(17f, 400, colors.label), maxLines = 1, softWrap = false)
-                        BasicText(chosen?.name ?: "", style = style(17f, 400, colors.secondary).copy(textAlign = TextAlign.End), maxLines = 1,
+                        // The label stays on one line; a long name (an e-mail address) is shortened with "…". Large text: one below the other.
+                        if (largeText) Column(Modifier.weight(1f)) {
+                            BasicText(tr("Standardkalender"), style = style(17f, 400, colors.label))
+                            BasicText(chosen?.name ?: "", style = style(17f, 400, colors.secondary), maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        } else BasicText(tr("Standardkalender"), style = style(17f, 400, colors.label), maxLines = 1, softWrap = false)
+                        if (!largeText) BasicText(chosen?.name ?: "", style = style(17f, 400, colors.secondary).copy(textAlign = TextAlign.End), maxLines = 1,
                             overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
                         UpDownChevron(colors.secondary)
                     }
@@ -313,7 +367,8 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                 Spacer(Modifier.height(8.dp))
                 Row(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card).padding(horizontal = 16.dp, vertical = 8.dp),
                     verticalAlignment = Alignment.CenterVertically) {
-                    BasicText(tr("Zeitzonen-Unterstützung"), style = style(17f, 400, colors.label), modifier = Modifier.weight(1f))
+                    // breaks after the hyphen; on a narrow screen within the second word
+                    BasicText(tr("Zeitzonen-Unterstützung").replace("-Unterstützung", "-\u200BUnter\u00ADstützung"), style = style(17f, 400, colors.label).copy(hyphens = androidx.compose.ui.text.style.Hyphens.Auto), modifier = Modifier.weight(1f))
                     IosSwitch(zones) { zones = it; Settings.timeZones = it }
                 }
                 // Language: like the system or chosen here – takes effect at the next start. Own section „Sprache“ like Ubuntu/LiMail.
@@ -323,7 +378,7 @@ private fun CalendarsSheet(store: Store, onClose: () -> Unit) {
                 var language by remember { mutableStateOf(i18n.chosen) }
                 Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
                     (listOf<String?>(null) + i18n.LANGUAGES.keys).forEachIndexed { index, code ->
-                        // Separator inset like every grouped list (Michelle 16e05d3c)
+                        // Separator inset like every grouped list (16e05d3c)
                         if (index > 0) Box(Modifier.padding(start = 16.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
                         Row(Modifier.fillMaxWidth().clickable { i18n.chosen = code; language = code }.padding(horizontal = 16.dp, vertical = 11.dp),
                             verticalAlignment = Alignment.CenterVertically) {
@@ -377,15 +432,22 @@ private fun HolidaysGroup(store: Store, card: Color) {
             verticalAlignment = Alignment.CenterVertically) {
             val color = colors.system(info.color)
             Box(Modifier.size(24.dp).clip(CircleShape).background(if (info.visible) color else color.copy(alpha = 0.18f)), contentAlignment = Alignment.Center) {
-                if (info.visible) BasicText("✓", style = style(14f, 700, Color.White))
+                if (info.visible) InPlace(1f) { BasicText("✓", style = style(14f, 700, Color.White)) }
             }
-            BasicText(info.name, style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 14.dp).weight(1f))
-            BasicText(tr("nur lesen"), style = style(13f, 400, colors.secondary))
+            Column(Modifier.padding(start = 14.dp).weight(1f)) {
+                BasicText(info.name, style = style(17f, 400, colors.label))
+                if (largeText) BasicText(tr("nur lesen"), style = style(13f, 400, colors.secondary))
+            }
+            if (!largeText) BasicText(tr("nur lesen"), style = style(13f, 400, colors.secondary))
         }
         Box(Modifier.padding(start = 54.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
         Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(horizontal = 16.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicText(tr("Bundesland"), style = style(17f, 400, colors.label), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 38.dp))
-            BasicText(Holidays.STATES.firstOrNull { it.first == store.holidays.state }?.second?.let { tr(it) }.orEmpty(),   // „Nur bundesweit“ übersetzt (b895f806)
+            val state = Holidays.STATES.firstOrNull { it.first == store.holidays.state }?.second?.let { tr(it) }.orEmpty()   // „Nur bundesweit“ übersetzt (b895f806)
+            if (largeText) Column(Modifier.padding(start = 38.dp).weight(1f)) {
+                BasicText(tr("Bundesland"), style = style(17f, 400, colors.label))
+                BasicText(state, style = style(17f, 400, colors.secondary))
+            } else BasicText(tr("Bundesland"), style = style(17f, 400, colors.label), maxLines = 1, softWrap = false, modifier = Modifier.padding(start = 38.dp))
+            if (!largeText) BasicText(state,
                 style = style(17f, 400, colors.secondary).copy(textAlign = TextAlign.End),
                 maxLines = 1, overflow = TextOverflow.Ellipsis, modifier = Modifier.padding(start = 12.dp).weight(1f))
             UpDownChevron(colors.secondary)
@@ -407,6 +469,11 @@ private fun HolidaysGroup(store: Store, card: Color) {
 private fun key(value: Any, content: @Composable () -> Unit) = androidx.compose.runtime.key(value) { content() }
 
 
+/** LiCal's own calendars have no copy anywhere (card 511b4d11): said where they are listed and made, as long as they cannot be backed up. */
+@Composable
+internal fun OnlyHere() = BasicText(tr("Liegt nur auf diesem Gerät. Geht es verloren, sind auch die Termine weg."), style = style(13f, 400, palette().secondary),
+    modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 6.dp))
+
 /** New or own calendar like the iPhone's „Kalender hinzufügen“ / ⓘ: name, color, and for an existing one „Kalender löschen“
  *  (asks first; its events go with it; the last calendar stays). Twin of the Ubuntu sidebar's calendar menu. */
 @Composable
@@ -419,10 +486,12 @@ private fun CalendarEditor(store: Store, calendar: CalendarInfo, onClose: () -> 
     val card = if (colors.dark) Color(0xFF2C2C2E) else Color.White
     Box {
         Column(Modifier.padding(horizontal = 12.dp).fillMaxWidth().clip(RoundedCornerShape(26.dp))
-            .background(if (colors.dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)).padding(vertical = 14.dp)) {
-            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                BasicText(tr("Abbrechen"), style = style(17f, 400, colors.red), modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(10.dp))
-                BasicText(if (isNew) tr("Neuer Kalender") else tr("Kalender bearbeiten"),
+            .background(if (colors.dark) Color(0xFF1C1C1E) else Color(0xFFF2F2F7)).verticalScroll(rememberScrollState()).padding(vertical = 14.dp)) {
+            val heading = if (isNew) tr("Neuer Kalender") else tr("Kalender bearbeiten")
+            val below = androidx.compose.ui.platform.LocalDensity.current.fontScale > 1.1f       // no room between the two
+            InPlace { Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                BasicText(tr("Abbrechen"), style = style(17f, 400, colors.red), softWrap = false, modifier = Modifier.clip(CircleShape).clickable(onClick = onClose).padding(10.dp))
+                BasicText(if (below) "" else heading,
                     style = style(17f, 600, colors.label).copy(textAlign = androidx.compose.ui.text.style.TextAlign.Center),
                     maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis, modifier = Modifier.weight(1f))
                 val ok = name.isNotBlank()
@@ -431,7 +500,8 @@ private fun CalendarEditor(store: Store, calendar: CalendarInfo, onClose: () -> 
                         if (isNew) store.addCalendar(name, color) else store.updateCalendar(calendar.id, name, color)
                         onClose()
                     }.padding(10.dp))
-            }
+            } }
+            if (below) BasicText(heading, style = style(17f, 600, colors.label), modifier = Modifier.padding(start = 22.dp, end = 22.dp, bottom = 6.dp))
             Column(Modifier.padding(horizontal = 16.dp, vertical = 8.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
                 androidx.compose.foundation.text.BasicTextField(name, { name = it }, singleLine = true, textStyle = style(17f, 400, colors.label),
                     cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.red),
@@ -442,20 +512,21 @@ private fun CalendarEditor(store: Store, calendar: CalendarInfo, onClose: () -> 
             BasicText(tr("FARBE"), style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, top = 12.dp, bottom = 6.dp))
             Column(Modifier.padding(horizontal = 16.dp).clip(RoundedCornerShape(12.dp)).background(card)) {
                 CALENDAR_COLORS.forEachIndexed { i, (key, label) ->
-                    Row(Modifier.fillMaxWidth().clickable { color = key }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Row(Modifier.fillMaxWidth().selectable(color == key, role = androidx.compose.ui.semantics.Role.RadioButton) { color = key }.padding(horizontal = 16.dp, vertical = 11.dp), verticalAlignment = Alignment.CenterVertically) {
                         Box(Modifier.size(20.dp).clip(CircleShape).background(colors.system(key)))
                         BasicText(label, style = style(17f, 400, colors.label), modifier = Modifier.padding(start = 14.dp).weight(1f))
-                        if (color == key) BasicText("✓", style = style(17f, 600, colors.red))
+                        if (color == key) BasicText("✓", style = style(17f, 600, colors.red), modifier = Modifier.clearAndSetSemantics { })
                     }
                     if (i < CALENDAR_COLORS.lastIndex) Box(Modifier.padding(start = 50.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))
                 }
             }
+            if (isNew) OnlyHere()
             if (!isNew && store.calendars.size > 1) BasicText(tr("Kalender löschen"), style = style(17f, 400, colors.red),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 16.dp).fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(card)
                     .clickable { confirm = true }.padding(horizontal = 16.dp, vertical = 12.dp))
         }
         if (confirm) ActionSheet(listOf(tr("Kalender löschen") to true), onCancel = { confirm = false },
-            message = tr("Alle Termine in diesem Kalender werden gelöscht.")) {
+            message = tr("Alle Termine in diesem Kalender werden gelöscht. Das lässt sich nicht rückgängig machen.")) {
             store.deleteCalendar(calendar.id); confirm = false; onClose()
         }
     }

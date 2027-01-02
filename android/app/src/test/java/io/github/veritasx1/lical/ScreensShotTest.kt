@@ -20,7 +20,7 @@ import java.time.LocalDate
  *  and the way between them: year → month → day → back. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "de-rDE-w393dp-h852dp-xxhdpi")
 class ScreensShotTest {
     @get:Rule val compose = createComposeRule()
     private val out = System.getProperty("lical.shots")

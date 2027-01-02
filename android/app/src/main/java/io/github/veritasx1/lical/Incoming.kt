@@ -4,7 +4,9 @@ import io.github.veritasx1.lical.i18n.tr
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.provider.CalendarContract
+import android.provider.OpenableColumns
 import java.time.Instant
 import java.time.LocalDate
 import java.time.LocalDateTime
@@ -16,11 +18,14 @@ import java.time.format.DateTimeFormatter
  *  "Termin hinzufügen" (browser, mail, booking apps), open an .ics file. Nothing is saved without ✓. */
 data class Incoming(val screen: Screen = Screen.Month, val day: LocalDate = LocalDate.now(), val request: EditRequest? = null,
                     /** An event's details, over its day (a tap on it in a widget, card c43d6ed1). */
-                    val show: Occurrence? = null)
+                    val show: Occurrence? = null,
+                    /** An .ics file without an event LiCal can read: its name, for the notice (card 1185f397). */
+                    val unreadable: String? = null)
 
 object IncomingIntents {
     private val STAMP = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
     private const val MAX_ICS = 512 * 1024
+    private const val LAST_MILLIS = 253_402_128_000_000L          // 30 December 9999 – a year has four digits here
 
     fun read(context: Context, store: Store, intent: Intent?): Incoming? {
         intent ?: return null
@@ -61,10 +66,10 @@ object IncomingIntents {
         val zone = ZoneId.systemDefault()
         val allDay = intent.getBooleanExtra(CalendarContract.EXTRA_EVENT_ALL_DAY, false)
         val beginMillis = intent.getLongExtra(CalendarContract.EXTRA_EVENT_BEGIN_TIME, -1)
-        val endMillis = intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, -1)
+        val endMillis = intent.getLongExtra(CalendarContract.EXTRA_EVENT_END_TIME, -1).coerceAtMost(LAST_MILLIS)
         val base = Editing.newEvent(LocalDate.now(), LocalDateTime.now(), store.defaultCalendar(), java.util.UUID.randomUUID().toString().replace("-", ""))
         var event = base
-        if (beginMillis > 0) {
+        if (beginMillis in 1..LAST_MILLIS) {
             event = if (allDay) {
                 val first = Instant.ofEpochMilli(beginMillis).atZone(ZoneOffset.UTC).toLocalDate()
                 val last = if (endMillis > beginMillis) Instant.ofEpochMilli(endMillis).atZone(ZoneOffset.UTC).toLocalDate() else first.plusDays(1)
@@ -75,13 +80,14 @@ object IncomingIntents {
                 base.copy(start = start.format(STAMP), end = end.format(STAMP))
             }
         }
+        val rule = intent.getStringExtra(CalendarContract.Events.RRULE)
         event = event.copy(
             title = intent.getStringExtra(CalendarContract.Events.TITLE)?.trim().orEmpty().ifEmpty { tr("Neuer Termin") },
             location = intent.getStringExtra(CalendarContract.Events.EVENT_LOCATION)?.trim().orEmpty(),
             notes = intent.getStringExtra(CalendarContract.Events.DESCRIPTION)?.trim().orEmpty(),
-            rrule = intent.getStringExtra(CalendarContract.Events.RRULE)?.ifEmpty { null },
+            rrule = rule?.ifEmpty { null }?.takeIf(Rules::ruleReadable),
         )
-        return Incoming(Screen.Day, Rules.parse(event.start).date, EditRequest(event, null, true, focusTitle = false))
+        return Incoming(Screen.Day, Rules.parse(event.start).date, EditRequest(event, null, true, focusTitle = false, hint = lost(!Rules.ruleReadable(rule))))
     }
 
     private fun viewEvent(store: Store, id: Long): Incoming? {
@@ -93,11 +99,21 @@ object IncomingIntents {
     private fun file(context: Context, store: Store, intent: Intent): Incoming? {
         val text = runCatching {
             context.contentResolver.openInputStream(intent.data!!)?.use { input -> input.readNBytesCompat(MAX_ICS).decodeToString() }
-        }.getOrNull() ?: return null
-        val found = Ics.fromIcs(text) ?: return null
+        }.getOrNull()
+        val found = text?.let { Ics.fromIcs(it) } ?: return Incoming(unreadable = fileName(context, intent.data!!))
         val event = found.copy(id = java.util.UUID.randomUUID().toString().replace("-", ""), calendar = store.defaultCalendar())
-        return Incoming(Screen.Day, Rules.parse(event.start).date, EditRequest(event, null, true, focusTitle = false))
+        return Incoming(Screen.Day, Rules.parse(event.start).date, EditRequest(event, null, true, focusTitle = false, hint = Ics.hint(text)))
     }
+
+    /** What the file is called where it lies. Another app's words: one line, not too long. */
+    private fun fileName(context: Context, uri: Uri): String {
+        val told = runCatching {
+            context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { if (it.moveToFirst()) it.getString(0) else null }
+        }.getOrNull()
+        return (told ?: uri.lastPathSegment).orEmpty().replace(Regex("\\p{C}+"), " ").trim().substringAfterLast('/').ifEmpty { ".ics" }.take(80)
+    }
+
+    private fun lost(rule: Boolean) = if (rule) tr("Die Wiederholung ist nicht lesbar. LiCal trägt den Termin nur einmal ein.") else null
 
     private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
         val out = java.io.ByteArrayOutputStream()

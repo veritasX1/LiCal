@@ -10,10 +10,10 @@ import org.robolectric.Robolectric
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 
-/** Card 2fbae02e (Michelle): switching hell/dunkel threw LiCal out of the event details into the month view – the activity
+/** Card 2fbae02e: switching hell/dunkel threw LiCal out of the event details into the month view – the activity
  *  was created anew. With configChanges it stays the same activity and Compose only draws the new appearance. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 class ConfigChangesTest {
     @Test
     fun appearanceChangeKeepsTheActivity() {

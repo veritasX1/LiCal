@@ -13,7 +13,7 @@ import java.time.LocalDateTime
 
 /** Card 7a9187d6: events in another time zone exactly as rules.py – every case of shared/cases/zones.json (Berlin). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 class ZonesTest {
     private val berlin = "Europe/Berlin"
 

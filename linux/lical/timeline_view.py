@@ -10,8 +10,9 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, GObject, Gtk
 
-from . import rules, theme
+from . import clock, rules, theme
 from .i18n import _
+from .minute import every_minute
 
 GUTTER = 58
 HOUR = 50
@@ -58,11 +59,11 @@ class TimelineView(Gtk.Box):
         motion = Gtk.EventControllerMotion()
         motion.connect("motion", self.on_motion)
         self.body.add_controller(motion)
-        GLib.timeout_add_seconds(60, self.tick)
+        every_minute(self, self.tick)
 
     def tick(self):
+        self.header.queue_draw()  # "today" changes at midnight
         self.body.queue_draw()  # the "now" line moves on
-        return True
 
     def show_day(self, day):
         self.first = rules.week_start(day) if self.days == 7 else day
@@ -89,6 +90,8 @@ class TimelineView(Gtk.Box):
         now = datetime.now()
         if self.first <= now.date() < self.first + timedelta(days=self.days):
             hour = min(hour, max(0.0, now.hour - 1.0))
+            # in the evening the now line would lie below the edge: then an hour of what comes stays in sight under it (card 13cb929d)
+            hour = max(hour, now.hour + now.minute / 60 + 1 - adjustment.get_page_size() / HOUR)
         adjustment.set_value(min(hour * HOUR, adjustment.get_upper() - adjustment.get_page_size()))
         return False
 
@@ -127,9 +130,9 @@ class TimelineView(Gtk.Box):
                 cr.set_source_rgb(*palette.weekend)
                 cr.rectangle(x, 0, column, height)
                 cr.fill()
-            # "Mo 5": weekday, then the number (today: white in a red circle).
-            name = theme.WEEKDAYS_SHORT[day.weekday()] if self.days == 7 else theme.WEEKDAYS_LONG[day.weekday()]
-            number = str(day.day)
+            # „Mo. 5.“ like the Mac: weekday, then the number (today: white in a red circle).
+            name = theme.weekday_short(day) if self.days == 7 else theme.WEEKDAYS_LONG[day.weekday()]
+            number = str(day.day) + ("." if theme.language() == "de" and self.days == 7 and day != today else "")
             name_width = theme.text_width(cr, name, 13, 400)
             number_width = theme.text_width(cr, number, 13, 600)
             right = x + column - 10 if self.days == 7 else x + 8 + name_width + 8 + number_width + 8
@@ -145,9 +148,10 @@ class TimelineView(Gtk.Box):
                 theme.text(cr, number, right, 15.5, 13, color, weight=600, align="right")
                 theme.text(cr, name, right - number_width - 6, 15.5, 13, palette.secondary, align="right")
             self.header_areas.append(("day", day, x, 0, column, 44))
-        label = _("ganztägig")
-        if theme.text_width(cr, label, 10.5) <= GUTTER - 10 or " " not in label:
-            theme.text(cr, label, GUTTER - 8, self.band_top() + 4, 10.5, palette.secondary, align="right")
+        label = _("Ganztägig")
+        if " " not in label:
+            size = min(10.5, 10.5 * (GUTTER - 16) / theme.text_width(cr, label, 10.5))          # clear of the sidebar
+            theme.text(cr, label, GUTTER - 8, self.band_top() + 4, size, palette.secondary, align="right")
         else:  # „toute la journée“: two lines, like Apple's narrow gutter
             first, _space, second = label.rpartition(" ")
             theme.text(cr, first, GUTTER - 8, self.band_top() + 2, 9.5, palette.secondary, align="right")
@@ -207,7 +211,7 @@ class TimelineView(Gtk.Box):
             cr.line_to(width, round(y) - 0.5)
             cr.stroke()
             if not (days[0] <= now.date() <= days[-1] and abs(now.hour * 60 + now.minute - hour * 60) < 14):
-                theme.text(cr, f"{hour:02d}:00", GUTTER - 10, y - 7, 10.5, palette.secondary, align="right", tabular=True)
+                theme.text(cr, clock.hour(hour), GUTTER - 10, y - 7, 10.5, palette.secondary, align="right", tabular=True)
         for x, _column in columns:
             cr.set_source_rgb(*palette.separator)
             cr.move_to(round(x) - 0.5, 0)
@@ -227,7 +231,7 @@ class TimelineView(Gtk.Box):
             index = (now.date() - days[0]).days
             x, column = columns[index]
             cr.set_source_rgb(*palette.red)
-            theme.text(cr, now.strftime("%H:%M"), GUTTER - 10, y - 7, 10.5, palette.red, weight=600, align="right", tabular=True)
+            theme.text(cr, clock.bare(now), GUTTER - 10, y - 7, 10.5, palette.red, weight=600, align="right", tabular=True)
             cr.set_line_width(1.5)
             cr.move_to(GUTTER - 2, y)
             cr.line_to(x, y)
@@ -259,7 +263,7 @@ class TimelineView(Gtk.Box):
         cr.clip()
         theme.text(cr, item.get("title", ""), left + 8, top + 3, 12, text_color, weight=600, width=width - 12)
         start = rules.parse(item["start"])
-        lines = [start.strftime("%H:%M")]
+        lines = [clock.text(start)]
         if item.get("location"):
             lines.insert(0, item["location"])
         if height > 34:
@@ -340,7 +344,7 @@ class TimelineView(Gtk.Box):
             cr.set_line_width(1.2)
             theme.rounded(cr, x + 2, y1 + 1, column - 6, y2 - y1 - 2, 5)
             cr.stroke()
-            theme.text(cr, f"{start.strftime('%H:%M')}–{end.strftime('%H:%M')}", x + 8, y1 + 3, 11, palette.label, weight=600)
+            theme.text(cr, clock.span(start, end), x + 8, y1 + 3, 11, palette.label, weight=600)
 
     def on_drag_end(self, gesture, dx, dy):
         drag, self.drag = self.drag, None

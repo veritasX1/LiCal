@@ -25,7 +25,6 @@ import androidx.compose.ui.unit.dp
 import java.time.LocalDate
 import java.time.YearMonth
 
-private const val YEARS_AROUND = 50
 private val MONTH_HEIGHT = 150.dp
 
 /** Year view like the iPhone's: the years scroll on, each with twelve small months in three columns,
@@ -33,19 +32,20 @@ private val MONTH_HEIGHT = 150.dp
  *  year (not hundreds of little views) – the scrolling stays smooth also across year changes.
  *  A tap on a month opens it in the month view. */
 @Composable
-fun YearScreen(focus: Int, onMonth: (YearMonth) -> Unit) {
+fun YearScreen(focus: Int, onMonth: (YearMonth) -> Unit) = InPlace(1.15f) {      // twelve months side by side: their days touch each other beyond that
     val colors = palette()
-    val center = remember { LocalDate.now().year }
-    val state = rememberLazyListState(initialFirstVisibleItemIndex = YEARS_AROUND + (focus - center))
+    // Every year LiCal shows (card 55cdb244): year 1 is row 0.
+    val state = rememberLazyListState(initialFirstVisibleItemIndex = focus.coerceIn(FIRST_DAY.year, LAST_DAY.year) - FIRST_DAY.year)
     val today = remember { LocalDate.now() }
+    val scale = androidx.compose.ui.platform.LocalDensity.current
     val measurer = rememberTextMeasurer(cacheSize = 120)
     // Every text measured once: day numbers 1–31 (normal and today), month names.
-    val days = remember(colors) { (1..31).associateWith { measurer.measure(it.toString(), style(10f, 500, colors.label, tabular = true)) } }
-    val todayText = remember(colors) { measurer.measure(today.dayOfMonth.toString(), style(10f, 700, Color.White, tabular = true)) }
-    val names = remember(colors) { MONTHS.map { measurer.measure(it, style(15f, 700, colors.red)) } }
+    val days = remember(colors, scale) { (1..31).associateWith { measurer.measure(it.toString(), style(10f, 500, colors.label, tabular = true)) } }
+    val todayText = remember(colors, scale) { measurer.measure(today.dayOfMonth.toString(), style(10f, 700, Color.White, tabular = true)) }
+    val names = remember(colors, scale) { MONTHS.map { measurer.measure(it, style(15f, 700, colors.red)) } }
     LazyColumn(state = state, modifier = Modifier.fillMaxSize()) {
-        items(2 * YEARS_AROUND + 1, key = { it }) { index ->
-            val year = center - YEARS_AROUND + index
+        items(LAST_DAY.year - FIRST_DAY.year + 1, key = { it }) { index ->
+            val year = FIRST_DAY.year + index
             Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp)) {
                 BasicText(year.toString(), style = style(30f, 700, if (year == today.year) colors.red else colors.label),
                     modifier = Modifier.padding(start = 6.dp, top = 12.dp, bottom = 6.dp))

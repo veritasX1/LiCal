@@ -1,5 +1,6 @@
 package io.github.veritasx1.lical
 
+import io.github.veritasx1.lical.i18n.I18n
 import io.github.veritasx1.lical.i18n.tr
 
 import java.time.LocalDate
@@ -17,17 +18,22 @@ object Editing {
 
     /** Absences (card 471febc2): key, label, away. Same list as editing.ABSENCES on Ubuntu. */
     data class Absence(val key: String, val label: String, val away: Boolean)
-    val ABSENCES = listOf(Absence("urlaub", "Urlaub", true), Absence("krank", "Krank", true), Absence("weiterbildung", "Weiterbildung", true),
-        Absence("freistellung", "Freistellung", true), Absence("abwesend", tr("Abwesend"), true), Absence("dienstreise", "Dienstreise", true),
+    private val ABSENCE_NAMES = listOf("Urlaub", "Krank", "Weiterbildung", "Freistellung", "Abwesend", "Dienstreise", "An einem anderen Ort tätig",
+        "Im Homeoffice", "Im Office", "Anwesend")
+    val ABSENCES get() = listOf(Absence("urlaub", tr("Urlaub"), true), Absence("krank", tr("Krank"), true), Absence("weiterbildung", tr("Weiterbildung"), true),
+        Absence("freistellung", tr("Freistellung"), true), Absence("abwesend", tr("Abwesend"), true), Absence("dienstreise", tr("Dienstreise"), true),
         Absence("anderer_ort", tr("An einem anderen Ort tätig"), false), Absence("homeoffice", tr("Im Homeoffice"), false),
-        Absence("office", tr("Im Office"), false), Absence("anwesend", "Anwesend", false))
+        Absence("office", tr("Im Office"), false), Absence("anwesend", tr("Anwesend"), false))
     fun absenceLabel(key: String?) = ABSENCES.firstOrNull { it.key == key }?.label ?: key ?: ""
+
+    /** No title of the person's own: empty, or what [newEvent] gives – in any language of the app (cards bd82e0d3, 157269ec). */
+    fun isDefaultTitle(title: String) = title.isBlank() || title in I18n.everywhere("Neuer Termin")
 
     /** Make an event an absence (null: ordinary again); all-day; a generic title becomes the kind's name. */
     fun setAbsence(event: Event, kind: String?): Event {
         if (kind == null) return event.copy(absence = null, deputy = null)
         val allDay = setAllDay(event, true)
-        val generic = allDay.title.isEmpty() || allDay.title == "Neuer Termin" || ABSENCES.any { it.label == allDay.title }
+        val generic = isDefaultTitle(allDay.title) || ABSENCE_NAMES.any { allDay.title in I18n.everywhere(it) }
         return allDay.copy(absence = kind, title = if (generic) absenceLabel(kind) else allDay.title)
     }
 
@@ -97,7 +103,53 @@ object Editing {
         }
     }
 
-    fun repeatLabel(rrule: String?) = REPEATS.firstOrNull { (it.first ?: "") == (rrule ?: "") }?.second ?: "Benutzerdefiniert"
+    fun repeatLabel(rrule: String?) = REPEATS.firstOrNull { (it.first ?: "") == (rrule ?: "") }?.second ?: tr("Benutzerdefiniert")
+
+    /** How often, in words (card a46324f4): „Jede Woche am Freitag, bis 30. Juni 2027“. Null: it does not repeat, or the rule cannot be read.
+     *  [day]: the day shown, null where it is not the rule's own (another time zone) – then no weekday or date is named, nor for rules
+     *  with more to them („second Tuesday“). [zone]: an end stored in UTC is meant there. Twin of editing.repeat_text. */
+    private fun dayOfMonth(day: LocalDate) = if (I18n.language() == "fr" && day.dayOfMonth == 1) "1er" else day.dayOfMonth.toString()
+
+    fun repeatText(rrule: String?, day: LocalDate?, zone: java.time.ZoneId? = null): String? {
+        val parts = Rules.ruleParts(rrule)
+        val frequency = parts["FREQ"] ?: return null
+        val count = parts["COUNT"]?.toIntOrNull()
+        if (!Rules.ruleReadable(rrule) || count == 1) return null
+        val n = maxOf(1, parts["INTERVAL"]?.toInt() ?: 1)
+        val more = parts.keys.any { it.startsWith("BY") && !(frequency == "WEEKLY" && it == "BYDAY") }
+        if (more && (frequency == "DAILY" || frequency == "WEEKLY")) return tr("Wiederholter Termin")
+        val at = day.takeIf { !more }
+        val often = when (frequency) {
+            "DAILY" -> if (n == 1) tr("Jeden Tag") else tr("Alle {n} Tage", "n" to n)
+            "WEEKLY" -> {
+                val chosen = (parts["BYDAY"] ?: "").split(",").map { WEEKDAYS.indexOf(it.takeLast(2)) }.filter { it >= 0 }.distinct().sorted()
+                val names = (if (at == null) emptyList() else chosen.ifEmpty { listOf(at.dayOfWeek.value - 1) })
+                    .map { WEEKDAYS_LONG[it].let { name -> if (I18n.language() == "fr") name.lowercase() else name } }
+                val days = if (names.size < 2) names.joinToString() else tr("{a} und {b}", "a" to names.dropLast(1).joinToString(if (I18n.language() == "fr") ", le " else ", "), "b" to names.last())
+                when {
+                    names.isEmpty() -> if (n == 1) tr("Jede Woche") else tr("Alle {n} Wochen", "n" to n)
+                    names.size == 7 && n == 1 -> tr("Jeden Tag")
+                    else -> if (n == 1) tr("Jede Woche am {days}", "days" to days) else tr("Alle {n} Wochen am {days}", "n" to n, "days" to days)
+                }
+            }
+            "MONTHLY" -> when {
+                at == null -> if (n == 1) tr("Jeden Monat") else tr("Alle {n} Monate", "n" to n)
+                n == 1 -> tr("Jeden Monat am {day}.", "day" to dayOfMonth(at))
+                else -> tr("Alle {n} Monate am {day}.", "n" to n, "day" to dayOfMonth(at))
+            }
+            else -> when {
+                at == null -> if (n == 1) tr("Jedes Jahr") else tr("Alle {n} Jahre", "n" to n)
+                n == 1 -> tr("Jedes Jahr am {date}", "date" to Dates.dayMonth(at))
+                else -> tr("Alle {n} Jahre am {date}", "n" to n, "date" to Dates.dayMonth(at))
+            }
+        }
+        val until = parts["UNTIL"]
+        return when {
+            until != null -> tr("{rule}, bis {date}", "rule" to often, "date" to Dates.text(Rules.lastMoment(until, zone).toLocalDate(), weekday = false))
+            count != null -> tr("{rule}, {count}-mal", "rule" to often, "count" to count)
+            else -> often
+        }
+    }
 
     /** An occurrence was edited: the series takes its fields and moves by the same amount of time. */
     fun applyToSeries(series: Event, occurrenceStart: String, edited: Event): Event {
@@ -115,7 +167,7 @@ object Editing {
 
     private val WEEKDAYS = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 
-    /** A series moved to another weekday keeps its pattern (Richard 4d36ef6): BYDAY=MO a day later is BYDAY=TU; a
+    /** A series moved to another weekday keeps its pattern (4d36ef6): BYDAY=MO a day later is BYDAY=TU; a
      *  leading number (monthly „2MO“) stays. Twin of editing.shift_byday. */
     fun shiftByday(rule: String?, days: Int): String? {
         if (rule == null || Math.floorMod(days, 7) == 0) return rule
@@ -133,6 +185,27 @@ object Editing {
     fun detachOccurrence(series: Event, occurrenceStart: String, edited: Event, newId: String): Pair<Event, Event> =
         skipOccurrence(series, occurrenceStart) to edited.copy(id = newId, rrule = null, exdates = emptyList())
 
+    /** „Alle zukünftigen Termine löschen“ (card a56f0f39): the series ends the day before this occurrence, what was stays.
+     *  Null: nothing would be left – the whole series goes. Twin of editing.end_series. */
+    fun endSeries(series: Event, occurrenceStart: String): Event? {
+        val (head, tail) = splitSeries(series, occurrenceStart, series.copy(start = occurrenceStart), "")
+        if (tail == null) return null
+        val left = Rules.occurrences(listOf(head), java.time.LocalDate.parse(series.start.take(10)), java.time.LocalDate.parse(occurrenceStart.take(10)),
+            series.tz ?: Rules.localZone())
+        return head.takeIf { left.isNotEmpty() }
+    }
+
+    /** Another repeat rule chosen at an occurrence ([edited] holds it; null: „Nie“, only this one stays): what was before
+     *  stays as it is, the new rule counts from here. Days deleted later stay deleted. The second is null when nothing was
+     *  before it. Twin of editing.change_repeat. */
+    fun changeRepeat(series: Event, occurrenceStart: String, edited: Event, newId: String): Pair<Event, Event?> {
+        if (edited.rrule != null && edited.rrule == series.rrule) return splitSeries(series, occurrenceStart, edited, newId)
+        val head = if (series.rrule != null) endSeries(series, occurrenceStart) else null
+        val fresh = edited.copy(id = if (head != null) newId else series.id, exdates = if (edited.rrule == null) emptyList()
+            else series.exdates.filter { it >= occurrenceStart.take(10) && it != edited.start.take(10) })
+        return if (head != null) head to fresh else fresh to null
+    }
+
     /** „Alle zukünftigen Termine“: the series ends the day before this occurrence, a new series with the edits starts at
      *  it (its exceptions from that day on go with it; a COUNT is shared out). From the first occurrence on it is simply
      *  the whole series (second is null). Twin of editing.split_series. */
@@ -140,12 +213,12 @@ object Editing {
         val day = occurrenceStart.take(10)
         if (day <= series.start.take(10)) return applyToSeries(series, occurrenceStart, edited) to null
         val parts = series.rrule!!.split(";").filter { it.isNotEmpty() }
-        val count = parts.firstOrNull { it.startsWith("COUNT=") }?.drop(6)?.toInt()
+        val count = parts.firstOrNull { it.startsWith("COUNT=") }?.drop(6)?.trim()?.toIntOrNull()
         val last = java.time.LocalDate.parse(day).minusDays(1)
         val headRule = (parts.filterNot { it.startsWith("COUNT=") || it.startsWith("UNTIL=") } +
             "UNTIL=%04d%02d%02d".format(last.year, last.monthValue, last.dayOfMonth)).joinToString(";")
         val tailParts = if (count == null) parts else {
-            // Counted in the series' own zone – the day boundary is there (Richard 4d36ef6).
+            // Counted in the series' own zone – the day boundary is there (4d36ef6).
             val done = Rules.occurrences(listOf(series.copy(exdates = emptyList())), java.time.LocalDate.parse(series.start.take(10)),
                 java.time.LocalDate.parse(day), series.tz ?: Rules.localZone()).size
             parts.map { if (it.startsWith("COUNT=")) "COUNT=${maxOf(1, count - done)}" else it }

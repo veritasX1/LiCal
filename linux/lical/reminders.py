@@ -10,6 +10,7 @@ from datetime import datetime, timedelta
 from pathlib import Path
 
 from . import alerts
+from .i18n import _
 from .store import Store, sealed_path, data_dir
 
 APP_ID = "io.github.veritasx1.LiCal"
@@ -92,8 +93,8 @@ def run():
                  "urgency": GLib.Variant("y", 1)}
         try:
             reply = bus.call_sync("org.freedesktop.Notifications", "/org/freedesktop/Notifications", "org.freedesktop.Notifications",
-                                  "Notify", GLib.Variant("(susssasa{sv}i)", ("LiCal", 0, APP_ID, alert["title"] or "Termin",
-                                                                            alerts.text(alert, now), ["default", "Öffnen"], hints, -1)),
+                                  "Notify", GLib.Variant("(susssasa{sv}i)", ("LiCal", 0, APP_ID, alert["title"] or _("Termin"),
+                                                                            alerts.text(alert, now), ["default", _("Öffnen")], hints, -1)),
                                   GLib.VariantType("(u)"), Gio.DBusCallFlags.NONE, 5000, None)
         except GLib.Error as error:
             print("LiCal-Erinnerungen: Mitteilung nicht gezeigt:", error.message)

@@ -9,7 +9,7 @@
   "kind": "label",
   "minutes": 0,
   "allDay": false,
-  "result": "Zum Zeitpunkt des Ereignisses"
+  "result": "Zum Zeitpunkt des Termins"
  },
  {
   "kind": "label",
@@ -51,7 +51,7 @@
   "kind": "label",
   "minutes": -540,
   "allDay": true,
-  "result": "Am Tag des Ereignisses (9:00)"
+  "result": "Am Tag des Termins (9:00)"
  },
  {
   "kind": "label",
@@ -69,7 +69,7 @@
   "kind": "label",
   "minutes": -480,
   "allDay": true,
-  "result": "Am Tag des Ereignisses (8:00)"
+  "result": "Am Tag des Termins (8:00)"
  },
  {
   "kind": "label",

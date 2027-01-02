@@ -5,6 +5,19 @@ set -e
 cd "$(dirname "$0")"
 ROOT="$(pwd)"
 APP_ID=io.github.veritasx1.LiCal
+# What LiCal needs from Ubuntu (card c9002a15, the same list as in README.md). Nothing is installed here, it is only named.
+PACKAGES="python3-gi python3-gi-cairo python3-cairo python3-cryptography gir1.2-gtk-4.0 gir1.2-adw-1 gir1.2-secret-1 gtk-update-icon-cache"
+MISSING=""
+if command -v dpkg-query >/dev/null 2>&1; then
+  for package in $PACKAGES; do
+    case "$(dpkg-query -W -f '${db:Status-Status}' "$package" 2>/dev/null)" in installed) ;; *) MISSING="$MISSING $package" ;; esac
+  done
+fi
+if [ -n "$MISSING" ]; then
+  echo "Es fehlen Pakete aus Ubuntu, LiCal ist noch nicht installiert. Bitte zuerst:" >&2
+  echo "  sudo apt install$MISSING" >&2
+  exit 1
+fi
 DATA="${XDG_DATA_HOME:-$HOME/.local/share}"
 CONFIG="${XDG_CONFIG_HOME:-$HOME/.config}"
 mkdir -p "$HOME/.local/bin" "$DATA/applications" "$DATA/fonts" "$CONFIG/systemd/user"
@@ -37,7 +50,7 @@ UNIT
 # Alerts before events also while the window is closed (card 91adf47e): a small service in the session.
 cat > "$CONFIG/systemd/user/lical-erinnerungen.service" <<UNIT
 [Unit]
-Description=LiCal – Hinweise vor Terminen
+Description=LiCal – Erinnerungen vor Terminen
 PartOf=graphical-session.target
 After=graphical-session.target
 [Service]

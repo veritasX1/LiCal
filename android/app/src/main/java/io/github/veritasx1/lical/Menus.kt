@@ -49,7 +49,7 @@ import androidx.compose.ui.text.style.TextAlign
 import io.github.veritasx1.lical.i18n.tr
 
 /*
- * iOS 18 (Olaf 09.10.: Liquid Glass taken back, card 7d17b8be): a choice opens as a pop-up menu at its row on a matt
+ * iOS 18 (Liquid Glass taken back, card 7d17b8be): a choice opens as a pop-up menu at its row on a matt
  * material, a question comes up from the bottom as an action sheet with „Abbrechen“ (rule 730101d2).
  */
 
@@ -122,10 +122,10 @@ fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, mess
     val colors = palette()
     val card = if (colors.dark) Color(0xFF2C2C2E) else Color.White
     // Its own edge-to-edge window: inside another dialog the system bars give no insets, and „Abbrechen“ slid
-    // under the gesture bar (Michelle 288c354d). The window dims the screen itself.
+    // under the gesture bar (288c354d). The window dims the screen itself.
     androidx.compose.ui.window.Dialog(onDismissRequest = onCancel, properties = androidx.compose.ui.window.DialogProperties(
         usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
-        // Measured where it matters (Michelle 288c354d, three tries with window flags and insets failed): where the
+        // Measured where it matters (288c354d, three tries with window flags and insets failed): where the
         // „Abbrechen“ card ends on the screen, and where it should end – above the gesture zone of the app's own window
         // (inside dialogs the insets read 0), 8 dp higher. The difference goes onto the bottom space.
         val view = androidx.compose.ui.platform.LocalView.current
@@ -159,6 +159,59 @@ fun ActionSheet(choices: List<Pair<String, Boolean>>, onCancel: () -> Unit, mess
             }
         }
     }
+}
+
+/** An .ics file without an event LiCal can read, in the words of the Ubuntu app; an iOS alert with "OK". */
+@Composable
+fun UnreadableFile(name: String, dark: Boolean, onClose: () -> Unit) =
+    Notice(tr("Kein Termin gefunden"), tr("In „{name}“ steht kein Termin, den LiCal lesen kann.", "name" to name), dark, onClose, onClose)
+
+/** [onAway]: back and a tap beside it. */
+@Composable
+private fun Notice(title: String, text: String, dark: Boolean, onAway: () -> Unit, onClose: () -> Unit) {
+    val colors = remember(dark) { Palette(dark) }
+    androidx.compose.ui.window.Dialog(onDismissRequest = onAway) {
+        Column(Modifier.width(270.dp).clip(RoundedCornerShape(14.dp)).background(if (colors.dark) Color(0xFF2C2C2E) else Color.White)) {
+            Column(Modifier.fillMaxWidth().heightIn(max = 400.dp).verticalScroll(rememberScrollState()).padding(start = 16.dp, end = 16.dp, top = 19.dp, bottom = 16.dp)) {
+                BasicText(title, style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth())
+                BasicText(text,
+                    style = style(13f, 400, colors.label).copy(textAlign = TextAlign.Center), modifier = Modifier.fillMaxWidth().padding(top = 4.dp))
+            }
+            Box(Modifier.fillMaxWidth().height(0.5.dp).background(colors.separator))
+            BasicText("OK", style = style(17f, 600, colors.red).copy(textAlign = TextAlign.Center),
+                modifier = Modifier.fillMaxWidth().clickable(onClick = onClose).padding(vertical = 13.dp))
+        }
+    }
+}
+
+/** What is not on the disk yet (card a9fc3cdf): said as long as it is so, and tried again by itself. */
+@Composable
+internal fun NotSavedBar(store: Store) {
+    val why = store.notSaved ?: return
+    val colors = LocalPalette.current
+    androidx.compose.runtime.LaunchedEffect(store) { while (!store.tryAgain()) kotlinx.coroutines.delay(5_000) }
+    Column(Modifier.fillMaxWidth().background(colors.red).padding(horizontal = 16.dp, vertical = 8.dp)) {
+        BasicText(if (why == NotSaved.Full) tr("Der Speicher ist voll. Deine letzten Änderungen sind noch nicht gesichert. Gib Speicherplatz frei und lass {app} so lange offen.", "app" to "LiCal")
+            else tr("Deine letzten Änderungen lassen sich gerade nicht sichern. Lass {app} offen und versuch es noch einmal.", "app" to "LiCal"), style = style(13f, 400, Color.White))
+        if (why != NotSaved.Full) BasicText(tr("Noch einmal"), style = style(15f, 600, Color.White),
+            modifier = Modifier.clickable { store.tryAgain() }.padding(vertical = 13.dp))
+    }
+}
+
+/** The newest file was damaged (card a9fc3cdf). „OK“ puts it aside and keeps what is shown. */
+@Composable
+internal fun OlderShown(at: java.time.LocalDateTime, dark: Boolean, onClose: () -> Unit) {
+    val hour = if (Clock.twelve) Clock.text(at) else tr("{hm} Uhr", "hm" to Clock.text(at))
+    val day = at.toLocalDate()
+    val told = if (day == java.time.LocalDate.now()) tr("von heute um {time}", "time" to hour) else tr("vom {day} um {time}", "day" to Dates.text(day), "time" to hour)
+    Notice(tr("Die Datei mit deinen Terminen war beschädigt."), tr("{app} hat den letzten guten Stand geöffnet, {when}. Was danach kam, fehlt.", "app" to "LiCal", "when" to told), dark, {}, onClose)
+}
+
+/** The phone's own calendar did not take a change (card 9cf62132). */
+@Composable
+internal fun PhoneRefused(what: Store.Refused, dark: Boolean, onClose: () -> Unit) = when (what) {
+    Store.Refused.Saving -> Notice(tr("Der Termin ist nicht gesichert."), tr("Dein Handy hat die Änderung nicht angenommen. Versuch es noch einmal oder wähle einen anderen Kalender."), dark, onClose, onClose)
+    Store.Refused.Deleting -> Notice(tr("Der Termin ist noch da."), tr("Dein Handy hat das Löschen nicht angenommen. Versuch es noch einmal."), dark, onClose, onClose)
 }
 
 /** The bottom inset of the app's own (edge-to-edge) window: the larger of navigation bar and gesture zone. */

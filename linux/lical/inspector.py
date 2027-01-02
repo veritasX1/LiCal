@@ -1,6 +1,6 @@
 """The event inspector like macOS Calendar: a popover next to the event – title, place, all-day,
 start and end, repeat, calendar, note – every change applies at once (no save button, as on the Mac).
-Dates are typed as 4.10.2026, times as 9:30 (also 930 or 9); arrow keys step a day or 15 minutes."""
+Dates are typed as 4.10.2026 (see dates.py), times as 9:30 (also 930 or 9); arrow keys step a day or 15 minutes."""
 
 import re
 import uuid
@@ -12,40 +12,8 @@ gi.require_version("Gtk", "4.0")
 gi.require_version("Adw", "1")
 from gi.repository import Adw, GLib, Gtk
 
-from . import alerts, editing, rules, settings, theme
-from .i18n import _, language
-
-
-def format_date(day):
-    return theme.numeric_date(day)
-
-
-def parse_date(text, fallback):
-    """5.10.2026 always; with slashes month/day in English (10/5/2026), day/month otherwise (05/10/2026)."""
-    match = re.match(r"^\s*(\d{1,2})([./])(\d{1,2})(?:[./](\d{2,4})?)?\s*$", text)
-    if not match:
-        return None
-    first, second = int(match.group(1)), int(match.group(3))
-    day, month = (second, first) if match.group(2) == "/" and language() == "en" else (first, second)
-    year = int(match.group(4)) if match.group(4) else fallback.year
-    if year < 100:
-        year += 2000
-    try:
-        return date(year, month, day)
-    except ValueError:
-        return None
-
-
-def parse_time(text):
-    """9:30, 09.30, 930, 9 → (9, 30)."""
-    text = text.strip().replace(".", ":")
-    match = re.match(r"^(\d{1,2})(?::?(\d{2}))?$", text)
-    if not match:
-        return None
-    hour, minute = int(match.group(1)), int(match.group(2) or 0)
-    if hour > 23 or minute > 59:
-        return None
-    return hour, minute
+from . import alerts, clock, dates, editing, rules, settings, theme
+from .i18n import _
 
 
 class Field(Gtk.Entry):
@@ -86,6 +54,7 @@ class Inspector(Gtk.Popover):
         self.original = dict(self.event)
         self.updating = False
         self.save_timer = None
+        self.repeat_base = None  # the series before its repeat rule was changed here
 
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, width_request=320)
         self.title = Gtk.Entry(text=self.event.get("title", ""), placeholder_text=_("Neuer Termin"), css_classes=["lical-inspector-title", "flat"])
@@ -100,9 +69,9 @@ class Inspector(Gtk.Popover):
         self.all_day = Gtk.CheckButton(active=bool(self.event.get("allDay")))
         self.all_day.connect("toggled", lambda button: self.set_all_day(button.get_active()))
         self.start_date = Field(10, lambda text: self.set_date("start", text), lambda step: self.step("start", step, days=True))
-        self.start_time = Field(5, lambda text: self.set_time("start", text), lambda step: self.step("start", step))
+        self.start_time = Field(8, lambda text: self.set_time("start", text), lambda step: self.step("start", step))
         self.end_date = Field(10, lambda text: self.set_date("end", text), lambda step: self.step("end", step, days=True))
-        self.end_time = Field(5, lambda text: self.set_time("end", text), lambda step: self.step("end", step))
+        self.end_time = Field(8, lambda text: self.set_time("end", text), lambda step: self.step("end", step))
         self.repeat = Gtk.DropDown.new_from_strings([label for _rule, label in editing.REPEATS])
         self.repeat.connect("notify::selected", lambda dropdown, _p: self.set_repeat(dropdown.get_selected()))
         self.calendar = Gtk.DropDown.new_from_strings([calendar["name"] for calendar in store.calendars])
@@ -110,11 +79,11 @@ class Inspector(Gtk.Popover):
         self.calendar.connect("notify::selected", lambda dropdown, _p: self.set_calendar(dropdown.get_selected()))
         # Time zone (card 7a9187d6): only with "Zeitzonen-Unterstützung" on, or when the event has one.
         self.zone_names = [None] + settings.zones()
-        self.zone = Gtk.DropDown.new_from_strings([_("Ortszeit (schwebend)")] + [settings.zone_label(name) for name in self.zone_names[1:]])
+        self.zone = Gtk.DropDown.new_from_strings([_("Immer Ortszeit")] + [settings.zone_label(name) for name in self.zone_names[1:]])
         self.zone.set_enable_search(True)
         self.zone.set_expression(Gtk.PropertyExpression.new(Gtk.StringObject, None, "string"))
         self.zone.connect("notify::selected", lambda dropdown, _p: self.set_zone(dropdown.get_selected()))
-        # Alerts like the Mac's (card 91adf47e): "Hinweis", a second one below once the first is set.
+        # Alerts like the Mac's (card 91adf47e): "Erinnerung", a second one below once the first is set.
         self.alert_options = []
         self.alert_boxes = [Gtk.DropDown(model=Gtk.StringList()) for _slot in range(alerts.MOST)]
         for slot, dropdown in enumerate(self.alert_boxes):
@@ -131,8 +100,8 @@ class Inspector(Gtk.Popover):
             button.connect("clicked", lambda _b, weeks=weeks: self.replace(editing.absence_weeks(self.event, weeks)))
             self.weeks.append(button)
         rows = [(_("ganztägig"), [self.all_day]), (_("Beginn"), [self.start_date, self.start_time]),
-                (_("Ende"), [self.end_date, self.end_time]), (_("Zeitzone"), [self.zone]), (_("Wiederholen"), [self.repeat]), (_("Kalender"), [self.calendar]),
-                (_("Hinweis"), [self.alert_boxes[0]]), ("", [self.alert_boxes[1]]), (_("Abwesenheit"), [self.absence]), (_("Vertretung"), [self.deputy]), ("Dauer", [self.weeks])]
+                (_("Ende"), [self.end_date, self.end_time]), (_("Zeitzone"), [self.zone]), (_("Wiederholen"), [self.repeat]), (_("Kalender ").strip(), [self.calendar]),
+                (_("Erinnerung"), [self.alert_boxes[0]]), ("", [self.alert_boxes[1]]), (_("Abwesenheit"), [self.absence]), (_("Vertretung"), [self.deputy]), (_("Dauer"), [self.weeks])]
         self.absence_rows = []
         for row, (label, widgets) in enumerate(rows):
             name = Gtk.Label(label=label, xalign=1, css_classes=["lical-inspector-label"], width_request=86)
@@ -209,16 +178,14 @@ class Inspector(Gtk.Popover):
         all_day = bool(event.get("allDay"))
         self.all_day.set_active(all_day)
         start = rules.parse(event["start"])
-        self.start_date.set_text(format_date(start.date() if isinstance(start, datetime) else start))
-        self.end_date.set_text(format_date(editing.last_day(event)))
+        self.start_date.set_text(dates.numeric(start.date() if isinstance(start, datetime) else start))
+        self.end_date.set_text(dates.numeric(editing.last_day(event)))
         for field in (self.start_time, self.end_time):
             field.set_visible(not all_day)
         if not all_day:
-            self.start_time.set_text(start.strftime("%H:%M"))
-            self.end_time.set_text(rules.parse(event["end"]).strftime("%H:%M"))
-        rule = self.series.get("rrule")
-        index = next((i for i, (value, _label) in enumerate(editing.REPEATS) if (value or None) == (rule or None)), 0)
-        self.repeat.set_selected(index)
+            self.start_time.set_text(clock.text(start))
+            self.end_time.set_text(clock.text(rules.parse(event["end"])))
+        self.show_repeat()
         ids = [calendar["id"] for calendar in self.store.calendars]
         self.calendar.set_selected(ids.index(event["calendar"]) if event["calendar"] in ids else 0)
         self.notes_hint.set_visible(not event.get("notes"))
@@ -248,6 +215,21 @@ class Inspector(Gtk.Popover):
         for widget in self.second_alert_row:
             widget.set_visible(bool(chosen) or not self.first_shown)
         self.updating = False
+
+    def show_repeat(self):
+        before, self.updating = self.updating, True
+        rule = self.series.get("rrule")
+        index = next((i for i, (value, _label) in enumerate(editing.REPEATS) if (value or None) == (rule or None)), None)
+        model, plain = self.repeat.get_model(), len(editing.REPEATS)
+        if index is None:  # weekdays, an end: an entry of its own, as long as the rule is there (card 9a10c497)
+            if model.get_n_items() == plain:
+                model.append(editing.repeat_label(rule))
+            index = plain
+        self.repeat.set_selected(index)
+        if index < plain < model.get_n_items():
+            model.remove(plain)
+        self.updating = before
+        return False
 
     def after_first_map(self):
         if not self.first_shown:
@@ -325,14 +307,14 @@ class Inspector(Gtk.Popover):
             self.replace(editing.set_all_day(self.event, on))
 
     def set_date(self, which, text):
-        day = parse_date(text, rules.parse(self.event["start"]))
+        day = dates.parse(text, rules.parse(self.event["start"]))
         if day is None:
             self.show_values()
             return
         self.replace(editing.set_start(self.event, day) if which == "start" else editing.set_end(self.event, day))
 
     def set_time(self, which, text):
-        parsed = parse_time(text)
+        parsed = clock.parse(text)
         if parsed is None:
             self.show_values()
             return
@@ -355,24 +337,36 @@ class Inspector(Gtk.Popover):
         self.replace(editing.set_start(self.event, moved) if which == "start" else editing.set_end(self.event, moved))
 
     def set_repeat(self, index):
-        if self.updating:
+        if self.updating or index >= len(editing.REPEATS):  # „Benutzerdefiniert“ stays as it is
             return
         rule = editing.REPEATS[index][0]
         if (rule or None) == (self.series.get("rrule") or None):
             return
-        # A new repeat rule starts from this occurrence (as the Mac does).
-        series = {key: value for key, value in self.event.items() if key != "key"}
-        series["id"] = self.series["id"]
-        series.pop("exdates", None)
-        if rule:
-            series["rrule"] = rule
-        else:
-            series.pop("rrule", None)
+        # A new repeat rule starts from this occurrence (as the Mac does), the ones before stay. Chosen again right away:
+        # counted from the series as it was, so its deleted days are not forgotten.
+        again = self.repeat_base is not None
+        if self.repeat_base is None and self.series.get("rrule"):
+            self.repeat_base = self.series, self.occurrence_start, uuid.uuid4().hex
+        base, start, new_id = self.repeat_base or (self.series, self.occurrence_start, "")
+        edited = self.clean({**{key: value for key, value in self.event.items() if key != "key"}, "rrule": rule})
+        head, tail = editing.change_repeat(base, start, edited, new_id)
+        series = tail or head
         self.series = series
-        self.occurrence_start = series["start"]
+        # The event shown, too: closing or another change writes it, and brought the old rule back.
+        self.event.pop("exdates", None)
+        self.event.pop("rrule", None)
+        for key in ("rrule", "exdates"):
+            if key in series:
+                self.event[key] = series[key]
+        self.event["id"] = series["id"]
+        self.occurrence_start = self.event["start"]
         self.original = dict(self.event)
         self.pending = False
-        self.store.put(series)
+        with self.store.together():
+            if tail and not again:
+                self.store.put(head)
+            self.store.put(series)
+        GLib.idle_add(self.show_repeat)  # not now: the list is just telling what was chosen
 
     def set_absence(self, index):
         if self.updating:
@@ -412,11 +406,13 @@ class Inspector(Gtk.Popover):
 
 
 def ask_delete(window, title, on_choice):
-    """A repeating event: only this one, or all of them (like the Mac)."""
-    dialog = Adw.AlertDialog(heading=_("Termin löschen?"), body=_("„{title}“ wiederholt sich. Nur diesen Termin löschen oder alle?", title=title))
+    """A repeating event: only this one, this and all after it (like the Mac), or the whole series."""
+    dialog = Adw.AlertDialog(heading=_("Termin löschen?"), body=_("„{title}“ wiederholt sich. Welche Termine möchtest du löschen?", title=title))
     dialog.add_response("cancel", _("Abbrechen"))
     dialog.add_response("one", _("Nur diesen Termin"))
+    dialog.add_response("future", _("Alle zukünftigen"))
     dialog.add_response("all", _("Alle Termine"))
+    dialog.set_response_appearance("future", Adw.ResponseAppearance.DESTRUCTIVE)
     dialog.set_response_appearance("all", Adw.ResponseAppearance.DESTRUCTIVE)
     dialog.set_default_response("one")
     dialog.set_close_response("cancel")
@@ -433,7 +429,7 @@ def ask_series_change(window, title, on_choice):
     dialog.add_response("cancel", _("Abbrechen"))
     dialog.add_response("one", _("Nur diesen Termin"))
     dialog.add_response("future", _("Alle zukünftigen"))
-    dialog.set_default_response("one")   # the careful choice (Richard)
+    dialog.set_default_response("one")   # the careful choice
     dialog.set_close_response("cancel")
     dialog.connect("response", lambda _d, response: on_choice(response))
     dialog.present(window)
@@ -447,8 +443,9 @@ def store_series_change(store, series, occurrence_start, edited, choice):
         return None
     new_id = uuid.uuid4().hex
     head, tail = (editing.detach_occurrence if choice == "one" else editing.split_series)(series, occurrence_start, edited, new_id)
-    store.put(head)
-    if tail is not None:
-        store.put(tail)
+    with store.together():
+        store.put(head)
+        if tail is not None:
+            store.put(tail)
     return new_id if tail is not None else head["id"]
 

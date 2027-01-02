@@ -10,8 +10,9 @@ import gi
 gi.require_version("Gtk", "4.0")
 from gi.repository import GObject, Gtk
 
-from . import rules, theme
+from . import clock, rules, theme
 from .i18n import _
+from .minute import every_day
 
 HEADER = 30
 ROW = 19
@@ -39,6 +40,7 @@ class MonthView(Gtk.DrawingArea):
         self.mark_today = True
         self.areas = []
         self.set_draw_func(self.draw)
+        every_day(self, self.queue_draw)
         click = Gtk.GestureClick()
         click.connect("pressed", self.on_pressed)
         self.add_controller(click)
@@ -148,7 +150,7 @@ class MonthView(Gtk.DrawingArea):
             theme.hatch(cr, x, y + 1, width, ROW - 2, color, 0.3)
         label = item.get("title", "")
         if not item.get("allDay") and starts:
-            label = rules.parse(item["start"]).strftime("%H:%M") + "  " + label
+            label = clock.text(rules.parse(item["start"])) + "  " + label
         theme.text(cr, label, x + 6, y + 2.5, 11.5, palette.event_text(color, selected), weight=600, width=width - 10)
         self.areas.append(("event", item, x, y, width, ROW))
 
@@ -163,7 +165,7 @@ class MonthView(Gtk.DrawingArea):
         cr.set_source_rgb(*((1, 1, 1) if selected else color))
         theme.rounded(cr, x + 2, y + 4, 3, ROW - 8, 1.5)
         cr.fill()
-        time = rules.parse(item["start"]).strftime("%H:%M")
+        time = clock.text(rules.parse(item["start"]))
         time_width = theme.text_width(cr, time, 10.5, 400) + 4
         text_color = (1, 1, 1) if selected else palette.label
         theme.text(cr, item.get("title", ""), x + 9, y + 2.5, 11.5, text_color, weight=500, width=width - 14 - time_width)

@@ -39,7 +39,7 @@ object I18n {
     }
 
     /** Tests pin the language (gradle: systemProperty "lical.language"). */
-    private val pinned: String? = System.getProperty("lical.language")?.takeIf { it in LANGUAGES }
+    internal var pinned: String? = System.getProperty("lical.language")?.takeIf { it in LANGUAGES }
 
     fun language(): String = pinned ?: if (context == null) "de" else chosen ?: systemLanguage()
 
@@ -56,6 +56,17 @@ object I18n {
             }
         }
         return catalog
+    }
+
+    private val others = HashMap<String, JSONObject>()
+    /** A German text in all languages of the app: what an event was given as its title stays that when the language changes. */
+    fun everywhere(text: String): Set<String> {
+        val assets = context?.assets ?: return setOf(text)
+        return LANGUAGES.keys.filter { it != "de" }.mapNotNullTo(mutableSetOf(text)) { code ->
+            synchronized(others) { others.getOrPut(code) {
+                runCatching { assets.open("locale/$code.json").use { JSONObject(it.readBytes().decodeToString()) } }.getOrDefault(JSONObject())
+            } }.opt(text) as? String
+        }
     }
 
     /** For tests: use this catalogue instead of the asset. */

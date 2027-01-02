@@ -9,7 +9,8 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import GLib, GObject, Gtk
 
 from . import holidays, rules, theme
-from .i18n import _
+from .i18n import _, ngettext
+from .minute import every_day
 
 
 class CalendarCheck(Gtk.DrawingArea):
@@ -52,6 +53,7 @@ class MiniMonth(Gtk.DrawingArea):
         self.selected = date.today()
         self.areas = []
         self.set_draw_func(self.draw)
+        every_day(self, self.queue_draw)
         click = Gtk.GestureClick()
         click.connect("pressed", self.on_pressed)
         self.add_controller(click)
@@ -109,6 +111,12 @@ class MiniMonth(Gtk.DrawingArea):
                 return
 
 
+def only_here():
+    """LiCal's own calendars have no copy anywhere (card 511b4d11): said where they are listed and made, as on Android."""
+    return Gtk.Label(label=_("Liegt nur auf diesem Gerät. Geht es verloren, sind auch die Termine weg."), xalign=0, wrap=True,
+                     max_width_chars=30, css_classes=["dim-label", "caption"])
+
+
 class Sidebar(Gtk.Box):
     __gsignals__ = {"day-selected": (GObject.SignalFlags.RUN_FIRST, None, (object,))}
 
@@ -136,9 +144,14 @@ class Sidebar(Gtk.Box):
         self.list.append(heading)
         for calendar in self.store.calendars:
             self.list.append(self.calendar_row(calendar))
-        add = Gtk.Button(label=_("Neuer Kalender"), css_classes=["flat", "lical-sidebar-add"], halign=Gtk.Align.START, margin_start=10, margin_top=4)
-        add.connect("clicked", lambda _b: self.new_calendar(add))
-        self.list.append(add)
+        hint = only_here()
+        hint.add_css_class("lical-sidebar-hint")
+        self.list.append(hint)
+        # „Neuer Kalender“ stands in the window's menu and here on a right click, no row of its own (Mac; d7be15f4 5)
+        self.heading = heading
+        menu = Gtk.GestureClick(button=3)
+        menu.connect("pressed", lambda gesture, *_a: (gesture.set_state(Gtk.EventSequenceState.CLAIMED), self.new_calendar(heading)))
+        heading.add_controller(menu)
         # Computed holidays (card 7a9187d6): like a subscribed calendar on the Mac, under "Andere".
         self.list.append(Gtk.Label(label=_("Andere"), xalign=0, css_classes=["lical-sidebar-heading"], margin_top=10))
         self.list.append(self.holiday_row())
@@ -169,7 +182,7 @@ class Sidebar(Gtk.Box):
         """Right click on "Feiertage": the Bundesland and the color."""
         info = self.store.calendar(holidays.CALENDAR)
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=10, margin_end=10, margin_top=10, margin_bottom=10)
-        box.append(Gtk.Label(label="Bundesland", xalign=0, css_classes=["dim-label"]))
+        box.append(Gtk.Label(label=_("Bundesland"), xalign=0, css_classes=["dim-label"]))
         keys = [key for key, _name in holidays.STATES]
         states = Gtk.DropDown.new_from_strings([name for _key, name in holidays.STATES])
         states.set_selected(keys.index(info.get("state", "")) if info.get("state", "") in keys else 0)
@@ -209,7 +222,22 @@ class Sidebar(Gtk.Box):
         return popover
 
     def colors_row(self, chosen, on_pick):
+        """The colours with a white point in the chosen one; the row keeps the choice itself and moves the point (card fa61560e).
+        Buttons of one group, so that the keyboard reaches them and their names and the choice are read out (card e6f68286)."""
         row = Gtk.Box(spacing=6)
+        row.chosen = chosen
+        said = {"red": _("Rot"), "orange": _("Orange"), "yellow": _("Gelb"), "green": _("Grün"), "blue": _("Blau"), "purple": _("Lila"),
+                "brown": _("Braun"), "teal": _("Petrol"), "pink": _("Rosa"), "indigo": _("Indigo"), "mint": _("Mint")}
+
+        buttons = {}
+
+        def pick(name):
+            row.chosen = name
+            buttons[name].set_active(True)
+            for button in buttons.values():
+                button.get_child().queue_draw()
+            on_pick(name)
+        row.pick = pick
         for name in theme.CALENDAR_COLORS:
             dot = Gtk.DrawingArea(content_width=20, content_height=20)
             color = theme.system(name)
@@ -218,17 +246,17 @@ class Sidebar(Gtk.Box):
                 cr.set_source_rgb(*color)
                 theme.circle(cr, w / 2, h / 2, 8)
                 cr.fill()
-                if name == chosen:
+                if name == row.chosen:
                     cr.set_source_rgb(1, 1, 1)
                     theme.circle(cr, w / 2, h / 2, 3)
                     cr.fill()
             dot.set_draw_func(draw)
-            dot.set_cursor_from_name("pointer")
-            dot.set_tooltip_text(name)
-            click = Gtk.GestureClick()
-            click.connect("released", lambda *_a, name=name: on_pick(name))
-            dot.add_controller(click)
-            row.append(dot)
+            button = buttons[name] = Gtk.ToggleButton(child=dot, css_classes=["flat", "lical-color"], tooltip_text=said[name], active=name == chosen,
+                                                      group=next(iter(buttons.values()), None))
+            button.update_property([Gtk.AccessibleProperty.LABEL], [said[name]])
+            button.set_cursor_from_name("pointer")
+            button.connect("clicked", lambda _b, name=name: pick(name))
+            row.append(button)
         return row
 
     def calendar_menu(self, row, calendar):
@@ -250,7 +278,8 @@ class Sidebar(Gtk.Box):
         if len(self.store.calendars) <= 1:
             return
         dialog = Adw.AlertDialog(heading=_("„{value}“ löschen?", value=calendar['name']),
-                                 body=_("Der Kalender und seine {count} Termine werden gelöscht.", count=count) if count else _("Der Kalender ist leer."))
+                                 body=ngettext("Der Kalender und sein Termin werden gelöscht. Solange LiCal offen ist, holt „Rückgängig“ sie zurück.",
+                                                "Der Kalender und seine {n} Termine werden gelöscht. Solange LiCal offen ist, holt „Rückgängig“ sie zurück.", count) if count else _("Der Kalender ist leer."))
         dialog.add_response("cancel", _("Abbrechen"))
         dialog.add_response("delete", _("Löschen"))
         dialog.set_response_appearance("delete", Adw.ResponseAppearance.DESTRUCTIVE)
@@ -260,17 +289,28 @@ class Sidebar(Gtk.Box):
         self.delete_dialog = dialog
 
     def new_calendar(self, anchor):
+        if self.store.problem:
+            self.store.on_refused()
+            return
         used = {calendar["color"] for calendar in self.store.calendars}
         color = next((name for name in theme.CALENDAR_COLORS if name not in used), "blue")
         box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, margin_start=10, margin_end=10, margin_top=10, margin_bottom=10)
         name = Gtk.Entry(placeholder_text=_("Name des Kalenders"))
         box.append(name)
         chosen = {"color": color}
-        holder = Gtk.Box()
-        holder.append(self.colors_row(color, lambda pick: (chosen.update(color=pick), holder.remove(holder.get_first_child()),
-                                                           holder.append(self.colors_row(pick, lambda p: chosen.update(color=p))))))
-        box.append(holder)
+        box.append(self.colors_row(color, lambda pick: chosen.update(color=pick)))
+        box.append(only_here())
+        add = Gtk.Button(label=_("Hinzufügen"), css_classes=["suggested-action"], halign=Gtk.Align.END, sensitive=False)
+        box.append(add)
         popover = self.popover(anchor, box)
-        name.connect("activate", lambda entry: (self.store.add_calendar(entry.get_text().strip(), chosen["color"]), popover.popdown())
-                     if entry.get_text().strip() else None)
+
+        def create(*_args):
+            said = name.get_text().strip()
+            if said and add.get_sensitive():
+                add.set_sensitive(False)          # once, however often one clicks
+                popover.popdown()
+                self.store.add_calendar(said, chosen["color"])
+        name.connect("changed", lambda entry: add.set_sensitive(bool(entry.get_text().strip())))
+        name.connect("activate", create)
+        add.connect("clicked", create)
         name.grab_focus()

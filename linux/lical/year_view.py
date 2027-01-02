@@ -10,6 +10,7 @@ gi.require_version("Gtk", "4.0")
 from gi.repository import GObject, Gtk
 
 from . import rules, theme
+from .minute import every_day
 
 
 class YearView(Gtk.DrawingArea):
@@ -25,6 +26,7 @@ class YearView(Gtk.DrawingArea):
         self.year = date.today().year
         self.areas = []
         self.set_draw_func(self.draw)
+        every_day(self, self.queue_draw)
         click = Gtk.GestureClick()
         click.connect("pressed", self.on_pressed)
         self.add_controller(click)
@@ -44,7 +46,7 @@ class YearView(Gtk.DrawingArea):
         busy = set()
         for item in self.store.occurrences(date(self.year, 1, 1), date(self.year + 1, 1, 1)):
             first, last = rules.days_covered(item)
-            day = first
+            day, last = max(first, date(self.year, 1, 1)), min(last, date(self.year, 12, 31))      # an event may last for years
             while day <= last:
                 busy.add(day)
                 day += timedelta(days=1)

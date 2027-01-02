@@ -43,8 +43,8 @@ def put(key, value):
 
 def zone_label(name):
     """"America/New_York" → "New York (Amerika)" – how the inspector lists zones."""
-    regions = {"Africa": "Afrika", "America": "Amerika", "Antarctica": "Antarktis", "Asia": "Asien", "Atlantic": "Atlantik",
-               "Australia": "Australien", "Europe": "Europa", "Indian": _("Indischer Ozean"), "Pacific": "Pazifik"}
+    regions = {"Africa": _("Afrika"), "America": _("Amerika"), "Antarctica": _("Antarktis"), "Asia": _("Asien"), "Atlantic": _("Atlantik"),
+               "Australia": _("Australien"), "Europe": _("Europa"), "Indian": _("Indischer Ozean"), "Pacific": _("Pazifik")}
     if "/" not in name:
         return name
     region, city = name.split("/", 1)

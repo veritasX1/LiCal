@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -41,7 +42,7 @@ import androidx.compose.ui.unit.dp
 import io.github.veritasx1.lical.i18n.tr
 
 /**
- * Search like the iPhone's calendar (card cf07ab69, 1 – Android had none): a field with „Abbrechen“ on top, the hits
+ * Search like the iPhone's calendar (card cf07ab69, 1 – Android had none): a field with a round ✕ beside it (iOS 26 on) on top, the hits
  * below by day, each with its time, the calendar's color, title and place. A tap shows the event (details).
  */
 @Composable
@@ -50,22 +51,32 @@ fun SearchScreen(store: Store, onOpen: (Occurrence) -> Unit, onClose: () -> Unit
     var text by remember { mutableStateOf("") }
     val hits = remember(text, store.revision) { store.search(text) }
     val focus = remember { FocusRequester() }
+    val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
+    val focused = androidx.compose.ui.platform.LocalFocusManager.current
     LaunchedEffect(Unit) { runCatching { focus.requestFocus() } }
     BackHandler(onBack = onClose)
     Column(Modifier.fillMaxSize().background(colors.background).clickable(enabled = false) {}
         .windowInsetsPadding(WindowInsets.statusBars).windowInsetsPadding(WindowInsets.ime)) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            Row(Modifier.weight(1f).height(36.dp).clip(RoundedCornerShape(10.dp))
-                .background(if (colors.dark) Color(0x3D767680) else Color(0x1F767680)).padding(horizontal = 8.dp),
+            Row(Modifier.weight(1f).heightIn(min = 44.dp).clip(CircleShape)
+                .background(if (colors.dark) Color(0x3D767680) else Color(0x1F767680)).padding(start = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 GlyphIcon(Glyph.Search, colors.secondary, 18.dp)
                 Spacer(Modifier.width(6.dp))
                 BasicTextField(text, { text = it }, singleLine = true, textStyle = style(17f, 400, colors.label), cursorBrush = SolidColor(colors.red),
                     modifier = Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = tr("Suchen") },
                     decorationBox = { inner -> if (text.isEmpty()) BasicText(tr("Suchen"), style = style(17f, 400, colors.secondary)); inner() })
+                if (text.isNotEmpty()) Box(Modifier.size(44.dp).clip(CircleShape).clickable { text = ""; runCatching { focus.requestFocus() } }
+                    .semantics { contentDescription = tr("Suche leeren") }, contentAlignment = Alignment.Center) {
+                    Box(Modifier.size(18.dp).clip(CircleShape).background(colors.secondary), contentAlignment = Alignment.Center) {
+                        GlyphIcon(Glyph.Close, colors.background, 10.dp)
+                    }
+                } else Spacer(Modifier.width(8.dp))
             }
-            BasicText(tr("Abbrechen"), style = style(17f, 400, colors.red),
-                modifier = Modifier.padding(start = 12.dp).clip(RoundedCornerShape(8.dp)).clickable(onClick = onClose).padding(vertical = 8.dp))
+            Box(Modifier.padding(start = 8.dp).size(44.dp).clip(CircleShape).background(if (colors.dark) Color(0x3D767680) else Color(0x1F767680))
+                .clickable(onClick = onClose).semantics { contentDescription = tr("Suche schließen") }, contentAlignment = Alignment.Center) {
+                GlyphIcon(Glyph.Close, colors.label, 17.dp)
+            }
         }
         if (text.isNotBlank() && hits.isEmpty()) {
             Box(Modifier.fillMaxWidth().padding(top = 48.dp), contentAlignment = Alignment.Center) {
@@ -80,7 +91,7 @@ fun SearchScreen(store: Store, onOpen: (Occurrence) -> Unit, onClose: () -> Unit
                             .padding(horizontal = 16.dp, vertical = 6.dp))
                 }
                 items.forEach { item ->
-                    item(key = item.key) { Hit(store, item) { onOpen(item) } }
+                    item(key = item.key) { Hit(store, item) { keyboard?.hide(); focused.clearFocus(); onOpen(item) } }
                 }
             }
         }
@@ -94,17 +105,17 @@ private fun Hit(store: Store, item: Occurrence, onClick: () -> Unit) {
     val end = Rules.parse(item.end).at.toLocalTime()
     val color = colors.system(store.calendar(item.event.calendar)?.color ?: "blue")
     Row(Modifier.fillMaxWidth().clickable(onClick = onClick).padding(horizontal = 16.dp, vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-        Column(Modifier.width(64.dp)) {
+        Column(Modifier.width(textWidth(64.dp))) {
             if (item.allDay) BasicText(tr("ganztägig"), style = style(13f, 400, colors.label))
             else {
-                BasicText("%02d:%02d".format(start.hour, start.minute), style = style(13f, 400, colors.label, tabular = true))
-                BasicText("%02d:%02d".format(end.hour, end.minute), style = style(13f, 400, colors.secondary, tabular = true))
+                BasicText(Clock.text(start), style = style(13f, 400, colors.label, tabular = true))
+                BasicText(Clock.text(end), style = style(13f, 400, colors.secondary, tabular = true))
             }
         }
-        Box(Modifier.width(4.dp).height(36.dp).clip(CircleShape).background(color))
+        Box(Modifier.width(4.dp).height(textWidth(36.dp)).clip(CircleShape).background(color))
         Column(Modifier.padding(start = 10.dp).weight(1f)) {
-            BasicText(item.title.ifBlank { tr("Neuer Termin") }, style = style(17f, 400, colors.label), maxLines = 1)
-            if (item.event.location.isNotBlank()) BasicText(item.event.location, style = style(13f, 400, colors.secondary), maxLines = 1)
+            BasicText(item.title.ifBlank { tr("Neuer Termin") }, style = style(17f, 400, colors.label), maxLines = if (largeText) 3 else 1)
+            if (item.event.location.isNotBlank()) BasicText(item.event.location, style = style(13f, 400, colors.secondary), maxLines = if (largeText) 3 else 1)
         }
     }
     Box(Modifier.padding(start = 90.dp).fillMaxWidth().height(0.5.dp).background(colors.separator))

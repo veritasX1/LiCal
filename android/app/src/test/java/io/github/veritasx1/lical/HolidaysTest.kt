@@ -12,7 +12,7 @@ import java.time.LocalDate
 
 /** Card 7a9187d6: Holidays.kt gives exactly what holidays.py gives – every case of shared/cases/holidays.json. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 class HolidaysTest {
     @Test
     fun sameAsUbuntu() {

@@ -16,7 +16,7 @@ import java.time.LocalDate
 /** Card c43d6ed1: a tap on an event in the widget opens its details, on a day that day (like the iPhone);
  *  card 6d439b65: widgets read LiCal's settings without MainActivity having run. Only demo/test events. */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34], qualifiers = "w411dp-h891dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "de-rDE-w411dp-h891dp-xxhdpi")
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class WidgetTapTest {
     private val context = ApplicationProvider.getApplicationContext<android.app.Application>()
@@ -69,7 +69,7 @@ class WidgetTapTest {
         assertNull(IncomingIntents.read(context, store, intent)!!.show)
     }
 
-    /** Card c43d6ed1, Michelle on Olaf's phone: a widget placed with 0.1.1 kept its old views after the update,
+    /** Card c43d6ed1, a widget placed with 0.1.1 kept its old views after the update,
      *  because the launcher re-applies RemoteViews with an unchanged layout id onto them (no widget_taps there).
      *  The drawn widget must therefore use a layout id that 0.1.1 widgets do not carry, and contain the tap layer. */
     @Test
@@ -126,5 +126,18 @@ class WidgetTapTest {
         (context as LiCalApp).onCreate()               // what Android runs first in every process – receivers too
         assertEquals(setOf(DEVICE + 7), Settings.hiddenDevice)
         context.getSharedPreferences("ansicht", Context.MODE_PRIVATE).edit().clear().commit()
+    }
+
+    /** Card dedc0520: a clock asks for a day in the calendar. With the calendar provider there Android adds the type „time/epoch“. Asked is
+     *  Android's own choice of apps, not only LiCal's reading. */
+    @Test
+    fun anotherAppShowsADay() {
+        val day = android.net.Uri.parse("content://com.android.calendar/time/1791367200000")
+        fun taken(intent: android.content.Intent) = context.packageManager.queryIntentActivities(intent.addCategory(android.content.Intent.CATEGORY_DEFAULT), 0)
+            .map { it.activityInfo.packageName }.contains(context.packageName)
+        val view = android.content.Intent.ACTION_VIEW
+        assertTrue("with the type", taken(android.content.Intent(view).setDataAndType(day, "time/epoch")))
+        assertTrue("without", taken(android.content.Intent(view, day)))
+        assertTrue("not everything", !taken(android.content.Intent(view).setDataAndType(android.net.Uri.parse("content://com.example/time/1"), "time/epoch")))
     }
 }

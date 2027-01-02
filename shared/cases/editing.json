@@ -672,6 +672,152 @@
   }
  },
  {
+  "kind": "end_series",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-26T09:00",
+  "result": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261025",
+   "exdates": [
+    "2026-10-19"
+   ]
+  }
+ },
+ {
+  "kind": "end_series",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-05T09:00",
+  "result": null
+ },
+ {
+  "kind": "end_series",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;COUNT=6",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-26T09:00",
+  "result": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261025",
+   "exdates": [
+    "2026-10-19"
+   ]
+  }
+ },
+ {
+  "kind": "end_series",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-05"
+   ]
+  },
+  "occurrence": "2026-10-12T09:00",
+  "result": null
+ },
+ {
+  "kind": "end_series",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-12",
+    "2026-11-02"
+   ]
+  },
+  "occurrence": "2026-10-19T09:00",
+  "result": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261018",
+   "exdates": [
+    "2026-10-12"
+   ]
+  }
+ },
+ {
+  "kind": "end_series",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T23:00",
+   "end": "2026-10-05T23:30",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ],
+   "tz": "America/New_York"
+  },
+  "occurrence": "2026-10-12T23:00",
+  "result": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T23:00",
+   "end": "2026-10-05T23:30",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261011",
+   "tz": "America/New_York"
+  }
+ },
+ {
   "kind": "split",
   "series": {
    "id": "s",
@@ -943,6 +1089,403 @@
    "start": "2026-10-27T09:00",
    "end": "2026-10-27T10:00",
    "rrule": "FREQ=WEEKLY;BYDAY=TU"
+  }
+ },
+ {
+  "kind": "repeat",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-12T09:00",
+  "edited": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-12T09:00",
+   "end": "2026-10-12T10:00",
+   "rrule": "FREQ=WEEKLY;INTERVAL=2",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "head": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261011"
+  },
+  "tail": {
+   "id": "neu",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-12T09:00",
+   "end": "2026-10-12T10:00",
+   "rrule": "FREQ=WEEKLY;INTERVAL=2",
+   "exdates": [
+    "2026-10-19"
+   ]
+  }
+ },
+ {
+  "kind": "repeat",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-12T09:00",
+  "edited": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-12T09:00",
+   "end": "2026-10-12T10:00",
+   "rrule": "FREQ=DAILY",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "head": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261011"
+  },
+  "tail": {
+   "id": "neu",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-12T09:00",
+   "end": "2026-10-12T10:00",
+   "rrule": "FREQ=DAILY",
+   "exdates": [
+    "2026-10-19"
+   ]
+  }
+ },
+ {
+  "kind": "repeat",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-26T09:00",
+  "edited": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-26T09:00",
+   "end": "2026-10-26T10:00",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "head": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261025",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "tail": {
+   "id": "neu",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-26T09:00",
+   "end": "2026-10-26T10:00"
+  }
+ },
+ {
+  "kind": "repeat",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-12T09:00",
+  "edited": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-19T09:00",
+   "end": "2026-10-19T10:00",
+   "rrule": "FREQ=WEEKLY;INTERVAL=2",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "head": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261011"
+  },
+  "tail": {
+   "id": "neu",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-19T09:00",
+   "end": "2026-10-19T10:00",
+   "rrule": "FREQ=WEEKLY;INTERVAL=2"
+  }
+ },
+ {
+  "kind": "repeat",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-05T09:00",
+  "edited": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;INTERVAL=2",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "head": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;INTERVAL=2",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "tail": null
+ },
+ {
+  "kind": "repeat",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-05"
+   ]
+  },
+  "occurrence": "2026-10-12T09:00",
+  "edited": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-12T09:00",
+   "end": "2026-10-12T10:00",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "head": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-12T09:00",
+   "end": "2026-10-12T10:00"
+  },
+  "tail": null
+ },
+ {
+  "kind": "repeat",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;COUNT=6",
+   "exdates": []
+  },
+  "occurrence": "2026-10-19T09:00",
+  "edited": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-19T09:00",
+   "end": "2026-10-19T10:00",
+   "rrule": "FREQ=MONTHLY",
+   "exdates": []
+  },
+  "head": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261018"
+  },
+  "tail": {
+   "id": "neu",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-19T09:00",
+   "end": "2026-10-19T10:00",
+   "rrule": "FREQ=MONTHLY"
+  }
+ },
+ {
+  "kind": "repeat",
+  "series": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "occurrence": "2026-10-12T09:00",
+  "edited": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-12T09:00",
+   "end": "2026-10-12T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  },
+  "head": {
+   "id": "s",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-05T09:00",
+   "end": "2026-10-05T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO;UNTIL=20261011"
+  },
+  "tail": {
+   "id": "neu",
+   "calendar": "arbeit",
+   "title": "Jour fixe",
+   "allDay": false,
+   "start": "2026-10-12T09:00",
+   "end": "2026-10-12T10:00",
+   "rrule": "FREQ=WEEKLY;BYDAY=MO",
+   "exdates": [
+    "2026-10-19"
+   ]
+  }
+ },
+ {
+  "kind": "repeat",
+  "series": {
+   "id": "u",
+   "calendar": "privat",
+   "title": "Urlaub",
+   "allDay": true,
+   "start": "2026-10-05",
+   "end": "2026-10-06",
+   "rrule": "FREQ=DAILY"
+  },
+  "occurrence": "2026-10-09",
+  "edited": {
+   "id": "u",
+   "calendar": "privat",
+   "title": "Urlaub",
+   "allDay": true,
+   "start": "2026-10-09",
+   "end": "2026-10-10"
+  },
+  "head": {
+   "id": "u",
+   "calendar": "privat",
+   "title": "Urlaub",
+   "allDay": true,
+   "start": "2026-10-05",
+   "end": "2026-10-06",
+   "rrule": "FREQ=DAILY;UNTIL=20261008"
+  },
+  "tail": {
+   "id": "neu",
+   "calendar": "privat",
+   "title": "Urlaub",
+   "allDay": true,
+   "start": "2026-10-09",
+   "end": "2026-10-10"
   }
  },
  {

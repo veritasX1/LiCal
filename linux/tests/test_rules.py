@@ -34,6 +34,43 @@ EVENTS = [
     ev("mitternacht", "2026-10-07T23:00", "2026-10-08T00:00", "Bis Mitternacht"),
 ]
 
+# From somebody's file: none of them may take the others with it (card f4d478a9)
+ODD = [ev("gesund", "2026-10-07T09:00", "2026-10-07T10:00", rrule="FREQ=WEEKLY;UNTIL=20261021T235959Z")] + [
+    ev(name, "2026-10-07T10:00", "2026-10-07T11:00", rrule="FREQ=" + rule) for name, rule in (
+        ("until-wort", "WEEKLY;UNTIL=morgenfrueh"), ("until-monat", "DAILY;UNTIL=20269901"), ("until-kurz", "DAILY;UNTIL=2026"),
+        ("intervall-wort", "DAILY;INTERVAL=abc"), ("intervall-riesig", "DAILY;INTERVAL=99999999999"), ("intervall-negativ", "DAILY;INTERVAL=-1"),
+        ("intervall-weit", "YEARLY;INTERVAL=9000"), ("intervall-tage", "DAILY;INTERVAL=999999999"),
+        ("anzahl-hoch", "DAILY;COUNT=²"), ("anzahl-riesig", "DAILY;COUNT=99999999999"), ("anzahl-null", "DAILY;COUNT=0"), ("anzahl-21", "DAILY;COUNT=" + "9" * 21), ("until-jahr-0", "DAILY;UNTIL=00000101"))] + [
+    ev("jahr-1", "0001-01-01T10:00", "0001-01-01T11:00", rrule="FREQ=WEEKLY;BYDAY=MO"), ev("jahr-9999", "9999-12-31T10:00", "9999-12-31T11:00", rrule="FREQ=DAILY"),
+    ev("lang", "2026-10-06T10:00", "9999-12-01T11:00", rrule="FREQ=MONTHLY"), ev("lang-tage", "2026-10-06", "9999-12-31", all_day=True, rrule="FREQ=YEARLY"),
+    ev("lang-dicht", "2020-01-01T10:00", "2032-12-01T11:00", rrule="FREQ=DAILY;UNTIL=20260930"),
+    ev("ende-wort", "2026-10-07T12:00", "xx"), ev("anfang-wort", "gestern", "2026-10-07T12:00"), ev("monat-13", "2026-13-01T10:00", "2026-13-01T11:00")]
+
+
+# Repeated for longer than MAX_OCCURRENCES: still there today (card 6e5f0f06)
+LONG = [ev(name, start + "T09:00", (end or start) + "T09:30", rrule="FREQ=" + rule, **more) for name, start, end, rule, more in (
+    ("taeglich", "2012-01-02", None, "DAILY", {}), ("werktags", "2006-01-04", None, "WEEKLY;BYDAY=MO,TU,WE,TH,FR", {"exdates": ["2026-12-29"]}),
+    ("woechentlich", "1926-01-04", None, "WEEKLY", {}), ("jeden-dritten", "1970-01-01", None, "DAILY;INTERVAL=3", {}),
+    ("noch-zweimal", "2012-01-02", None, "DAILY;COUNT=5476", {}), ("gerade-vorbei", "2012-01-02", None, "DAILY;COUNT=5474", {}),
+    ("werktags-anzahl", "2006-01-04", None, "WEEKLY;BYDAY=MO,WE,FR;COUNT=3284", {}), ("ende", "2012-01-02", None, "DAILY;UNTIL=20261230", {}),
+    ("ueber-nacht", "2012-01-02", "2012-01-05", "DAILY;INTERVAL=2", {}), ("fern", "2012-01-02", None, "DAILY", {"tz": "Pacific/Auckland"}))]
+
+
+# An end in UTC is a moment, in the event's own zone or else the one shown (card b3f5f654): who begins then still belongs to it
+ENDS = {name: (ev(name, start, end, all_day=len(start) == 10, rrule="FREQ=DAILY;UNTIL=" + until, **more), last) for name, start, end, until, more, last in (
+    ("new-york-abends", "2027-06-28T20:00", "2027-06-28T21:00", "20270701T035959Z", {"tz": "America/New_York"}, "2027-07-01T02:00"),
+    ("berlin-nachts", "2027-06-28T00:30", "2027-06-28T01:00", "20270629T223000Z", {}, "2027-06-30T00:30"),
+    ("berlin-nachts-zone", "2027-06-28T00:30", "2027-06-28T01:00", "20270629T223000Z", {"tz": "Europe/Berlin"}, "2027-06-30T00:30"),
+    ("eine-sekunde-zu-frueh", "2027-06-28T00:30", "2027-06-28T01:00", "20270629T222959Z", {}, "2027-06-29T00:30"),
+    ("tagesende", "2027-06-28T10:00", "2027-06-28T11:00", "20270630T215959Z", {}, "2027-06-30T10:00"),
+    ("vor-dem-beginn", "2027-06-28T10:00", "2027-06-28T11:00", "20270630T070000Z", {}, "2027-06-29T10:00"),
+    ("unbekannte-zone", "2027-06-28T00:30", "2027-06-28T01:00", "20270629T223000Z", {"tz": "Nirgendwo/Stadt"}, "2027-06-30T00:30"),
+    ("ohne-z", "2027-06-28T10:00", "2027-06-28T11:00", "20270630T070000", {}, "2027-06-30T10:00"),
+    ("nur-tag", "2027-06-28T10:00", "2027-06-28T11:00", "20270630", {}, "2027-06-30T10:00"),
+    ("uhrzeit-unlesbar", "2027-06-28T10:00", "2027-06-28T11:00", "20270630T996000Z", {}, "2027-06-30T10:00"),
+    ("ganztags", "2027-06-28", "2027-06-29", "20270629T223000Z", {}, "2027-06-29"))}
+ENDING = [event for event, _last in ENDS.values()]
+
 
 def build():
     cases = []
@@ -44,6 +81,16 @@ def build():
         found = rules.occurrences(EVENTS, rules.parse(start), rules.parse(end))
         cases.append({"kind": "occurrences", "from": start, "to": end, "events": EVENTS,
                       "result": [[item["key"], item["start"], item["end"]] for item in found]})
+    for start, end in (("2026-10-05", "2026-11-09"), ("0001-01-01", "0001-01-20")):
+        found = rules.occurrences(ODD, rules.parse(start), rules.parse(end))
+        cases.append({"kind": "occurrences", "from": start, "to": end, "events": ODD,
+                      "result": [[item["key"], item["start"], item["end"]] for item in found]})
+    found = rules.occurrences(LONG, rules.parse("2026-12-28"), rules.parse("2027-01-04"), "Europe/Berlin")
+    cases.append({"kind": "occurrences", "from": "2026-12-28", "to": "2027-01-04", "events": LONG, "zone": "Europe/Berlin",
+                  "result": [[item["key"], item["start"], item["end"]] for item in found]})
+    found = rules.occurrences(ENDING, rules.parse("2027-06-28"), rules.parse("2027-07-05"), "Europe/Berlin")
+    cases.append({"kind": "occurrences", "from": "2027-06-28", "to": "2027-07-05", "events": ENDING, "zone": "Europe/Berlin",
+                  "result": [[item["key"], item["start"], item["end"]] for item in found]})
     for monday in ("2026-10-05", "2026-10-12", "2026-09-28"):
         week = [rules.parse(monday) + rules.timedelta(days=offset) for offset in range(7)]
         items = rules.occurrences(EVENTS, week[0], week[-1] + rules.timedelta(days=1))
@@ -72,6 +119,20 @@ def check_known():
     assert [item["start"] for item in year if item["id"] == "miete"] == ["2026-01-31", "2026-03-31", "2026-05-31", "2026-07-31",
                                                                          "2026-08-31", "2026-10-31", "2026-12-31"]
     assert found[0]["start"] == "2026-10-01T18:00"
+    keys = [item["key"].split("@")[0] for item in rules.occurrences(ODD, date(2026, 10, 5), date(2026, 11, 9))]
+    assert keys.count("gesund") == 3 and not {"anfang-wort", "monat-13"} & set(keys)
+    for name in ("until-wort", "until-monat", "until-kurz", "intervall-wort", "intervall-riesig", "intervall-negativ", "intervall-weit",
+                 "anzahl-hoch", "anzahl-riesig", "anzahl-null", "anzahl-21", "until-jahr-0", "ende-wort"):
+        assert keys.count(name) == 1, (name, keys.count(name))
+    ending = rules.occurrences(ENDING, date(2027, 6, 28), date(2027, 7, 5), "Europe/Berlin")
+    wrong = {name: (got, last) for name, (_event, last) in ENDS.items() if (got := max(item["start"] for item in ending if item["id"] == name)) != last}
+    assert not wrong, wrong
+    assert keys.count("lang-dicht") == rules.MAX_GOING_ON
+    assert len(rules.occurrence_starts(ev("x", "9999-12-30T10:00", "9999-12-30T11:00", rrule="FREQ=DAILY"), rules.LAST_MOMENT)) == 2
+    for rule in ("FREQ=DAILY", "FREQ=DAILY;UNTIL=20261015", "FREQ=DAILY;UNTIL=20261015T220000Z", "FREQ=WEEKLY;INTERVAL=2;COUNT=10;BYDAY=MO", "", None):
+        assert rules.rule_readable(rule), rule
+    for rule in ("Unsinn", "FREQ=HOURLY", "INTERVAL=2", "FREQ="):
+        assert not rules.rule_readable(rule), rule
     # Days covered: all-day end is exclusive, a timed event ending at midnight stays on its day.
     assert rules.days_covered({"allDay": True, "start": "2026-10-07", "end": "2026-10-13"}) == (date(2026, 10, 7), date(2026, 10, 12))
     assert rules.days_covered({"start": "2026-10-07T23:00", "end": "2026-10-08T00:00"}) == (date(2026, 10, 7), date(2026, 10, 7))
@@ -96,6 +157,13 @@ def check_known():
 
 def main():
     check_known()
+    # Fields of the wrong kind (card f4d478a9): the others show all the same, and the odd one with what can be read.
+    good = ev("gut", "2026-10-07T09:00", "2026-10-07T10:00")
+    for key in ("id", "title", "allDay", "start", "end", "rrule", "exdates", "tz", "location", "notes", "calendar", "alerts"):
+        for value in (None, 7, [], {}, "x", [None], 1.5):
+            found = rules.occurrences([{**good, "id": "b", "title": "Seltsam", key: value}, good, None, 7], rules.parse("2026-10-07"), rules.parse("2026-10-08"))
+            assert "gut" in [item["title"] for item in found] and all(isinstance(item["title"], str) for item in found), (key, value)
+            assert len(found) == 2 or key in ("id", "start", "end", "tz", "allDay", "rrule"), (key, value)
     cases = build()
     if "--update" in sys.argv or not CASES.exists():
         CASES.write_text(json.dumps(cases, ensure_ascii=False, indent=1) + "\n")

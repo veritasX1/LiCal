@@ -9,11 +9,14 @@ Times are wall-clock times. A timed event may carry "tz" (an IANA zone like "Ame
 7a9187d6): its times are wall-clock times there; occurrences come out in the local zone."""
 
 import os
+import re
 from datetime import date, datetime, timedelta
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 WEEKDAYS = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
 MAX_OCCURRENCES = 5000
+MAX_GOING_ON = 20          # of one series, at the same time: its occurrences may last longer than the time between them
+LAST_MOMENT = datetime(9999, 12, 31, 23, 59)
 
 
 def parse(text):
@@ -24,9 +27,7 @@ def parse(text):
 
 
 def stamp(value):
-    if isinstance(value, datetime):
-        return value.strftime("%Y-%m-%dT%H:%M")
-    return value.strftime("%Y-%m-%d")
+    return value.isoformat(timespec="minutes") if isinstance(value, datetime) else value.isoformat()
 
 
 def as_datetime(value):
@@ -55,7 +56,7 @@ def convert(moment, source, target):
         return moment
     try:
         return moment.replace(tzinfo=ZoneInfo(source)).astimezone(ZoneInfo(target)).replace(tzinfo=None)
-    except (ZoneInfoNotFoundError, ValueError):
+    except (ZoneInfoNotFoundError, ValueError, OverflowError):
         return moment
 
 
@@ -117,6 +118,9 @@ def add_months(day, months):
 # REPETITION (a subset of iCalendar RRULE)
 # ============================================================
 
+FREQUENCIES = ("DAILY", "WEEKLY", "MONTHLY", "YEARLY")
+
+
 def rule_parts(rrule):
     parts = {}
     for item in (rrule or "").split(";"):
@@ -126,25 +130,82 @@ def rule_parts(rrule):
     return parts
 
 
-def occurrence_starts(event, until):
+def rule_readable(rrule):
+    """Whether a rule says something LiCal can count with. One that does not (from somebody's file) counts as none: the event
+    shows once, and never takes the others with it (card f4d478a9)."""
+    if not (rrule or "").strip():
+        return True
+    parts = rule_parts(rrule)
+    if parts.get("FREQ") not in FREQUENCIES:
+        return False
+    if any(not re.fullmatch("[0-9]{1,9}", parts[key]) for key in ("INTERVAL", "COUNT") if key in parts):
+        return False
+    if "COUNT" in parts and int(parts["COUNT"]) == 0:
+        return False
+    if "UNTIL" in parts:
+        if not re.fullmatch("[0-9]{8}(T.*)?", parts["UNTIL"]):
+            return False
+        try:
+            until_day(parts["UNTIL"])
+        except ValueError:
+            return False
+    return True
+
+
+def until_day(text):
+    return date(int(text[:4]), int(text[4:6]), int(text[6:8]))
+
+
+def until_moment(text, *zones):
+    """An end in UTC („20270630T215959Z“) as the wall-clock moment it is in the first of `zones` that is known (card b3f5f654): an occurrence
+    that begins then still belongs to it. None: the end is a day, or its time cannot be read. Twin of Rules.lastMoment."""
+    if not re.fullmatch("[0-9]{8}T[0-9]{6}Z", text):
+        return None
+    for zone in filter(None, zones):
+        try:
+            return datetime.strptime(text, "%Y%m%dT%H%M%SZ").replace(tzinfo=ZoneInfo("UTC")).astimezone(ZoneInfo(zone)).replace(tzinfo=None)
+        except (ZoneInfoNotFoundError, ValueError, OverflowError, OSError):
+            continue
+    return None
+
+
+def later(moment, length):
+    try:
+        return min(moment + length, LAST_MOMENT)
+    except OverflowError:
+        return LAST_MOMENT
+
+
+def occurrence_starts(event, until, since=None, zone=None):
     """Start dates/times of all occurrences that begin before `until` (date or datetime), in order.
-    Supported: FREQ=DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, BYDAY (weekly)."""
+    Supported: FREQ=DAILY/WEEKLY/MONTHLY/YEARLY, INTERVAL, COUNT, UNTIL, BYDAY (weekly).
+    Those before `since` may be left out: a long series is not counted through from its first day (card 6e5f0f06).
+    `zone`: the one shown, where an end in UTC is meant if the event has none of its own (default: this computer's)."""
     first = parse(event["start"])
     limit = as_datetime(until)
     parts = rule_parts(event.get("rrule"))
     frequency = parts.get("FREQ")
     excluded = set(event.get("exdates") or [])
-    if frequency not in ("DAILY", "WEEKLY", "MONTHLY", "YEARLY"):
+    if frequency not in FREQUENCIES or not rule_readable(event.get("rrule")):
         return [first] if as_datetime(first) < limit and stamp(first)[:10] not in excluded else []
-    interval = max(1, int(parts.get("INTERVAL", "1") or 1))
-    count = int(parts["COUNT"]) if parts.get("COUNT", "").isdigit() else None
-    last = parse(parts["UNTIL"][:4] + "-" + parts["UNTIL"][4:6] + "-" + parts["UNTIL"][6:8]) if len(parts.get("UNTIL", "")) >= 8 else None
+    interval = max(1, int(parts.get("INTERVAL", "1")))
+    count = int(parts["COUNT"]) if "COUNT" in parts else None
+    last = until_day(parts["UNTIL"]) if "UNTIL" in parts else None
+    last_moment = until_moment(parts["UNTIL"], event.get("tz"), zone or local_zone()) if last and not event.get("allDay") else None
+
+    def past_end(candidate):
+        return as_datetime(candidate) > last_moment if last_moment else last is not None and as_datetime(candidate).date() > last
     weekdays = [WEEKDAYS.index(day[-2:]) for day in parts.get("BYDAY", "").split(",") if day[-2:] in WEEKDAYS]
     result = []
-    produced = 0
+    skipped = 0
+    if since is not None and frequency in ("DAILY", "WEEKLY"):
+        skipped = max(0, (since - as_datetime(first)).days // (interval * (7 if frequency == "WEEKLY" else 1)))
+    produced = skipped
+    if skipped and frequency == "WEEKLY" and weekdays:          # the first week only from its first day on
+        produced = sum(1 for weekday in weekdays if weekday >= first.weekday()) + (skipped - 1) * len(weekdays)
 
     def candidates():
-        step = 0
+        step = skipped
         while True:
             if frequency == "DAILY":
                 yield first + timedelta(days=step * interval)
@@ -164,11 +225,17 @@ def occurrence_starts(event, until):
                 if moved.day == base.day:  # months without that day (31st, 29 Feb) are left out, like Apple
                     yield datetime.combine(moved, first.time()) if isinstance(first, datetime) else moved
             step += 1
-            if step > MAX_OCCURRENCES * 4:
+            if step - skipped > MAX_OCCURRENCES * 4:
                 return
 
-    for candidate in candidates():
-        if as_datetime(candidate) >= limit or (last is not None and as_datetime(candidate).date() > last):
+    def in_calendar():
+        try:
+            yield from candidates()
+        except (OverflowError, ValueError):          # past the year 9999
+            return
+
+    for candidate in in_calendar():
+        if as_datetime(candidate) >= limit or past_end(candidate):
             break
         produced += 1
         if count is not None and produced > count:
@@ -180,37 +247,86 @@ def occurrence_starts(event, until):
     return result
 
 
+TEXTS = ("title", "location", "notes", "end", "calendar", "rrule", "tz", "absence", "deputy")
+LISTS = {"exdates": str, "alerts": int}
+
+
+def well_formed(event):
+    """Whether every field has the kind of value docs/DATA.md gives it – asked of what comes from somebody else (card f4d478a9)."""
+    if not isinstance(event, dict) or not all(isinstance(event.get(key), str) and event[key] for key in ("id", "start")):
+        return False
+    try:
+        parse(event["start"])
+    except ValueError:
+        return False
+    return all(isinstance(event[key], str) for key in TEXTS if key in event) and isinstance(event.get("allDay", False), bool) and \
+        all(isinstance(event[key], list) and all(type(item) is kind for item in event[key]) for key, kind in LISTS.items() if key in event)
+
+
+def as_shown(event):
+    """The event with the fields left out that are no text or list: it shows with what can be read."""
+    if well_formed(event):
+        return event
+    result = {key: value for key, value in event.items() if not (key in TEXTS and not isinstance(value, str)) and
+              not (key in LISTS and not (isinstance(value, list) and all(type(item) is LISTS[key] for item in value)))}
+    return {**result, "title": result.get("title", ""), "end": result.get("end", event["start"])}
+
+
 def occurrences(events, start, end, zone=None):
     """All occurrences overlapping [start, end) (dates), sorted: earlier first, all-day before timed,
     longer before shorter, then by title. Each one: the event's fields plus "start"/"end" of the
     occurrence and "key" (event id + occurrence start). An event in another zone is repeated there and
-    shown in `zone` (default: this computer's); its own times stay in "zoneStart"/"zoneEnd"."""
+    shown in `zone` (default: this computer's); its own times stay in "zoneStart"/"zoneEnd".
+    An event that cannot be read is left out alone – the others show all the same (card f4d478a9)."""
     window_start = as_datetime(start)
     window_end = as_datetime(end)
     zone = zone or local_zone()
     found = []
     for event in events:
-        first = parse(event["start"])
-        length = as_datetime(parse(event["end"])) - as_datetime(first)
-        if length.total_seconds() < 0:
-            length = timedelta(0)
-        own = event_zone(event, zone)
-        # In another zone the local window is up to a day off: repeat a little further, filter after converting.
-        for begin in occurrence_starts(event, window_end + (timedelta(days=2) if own else timedelta(0))):
-            finish = as_datetime(begin) + length
-            shown_begin, shown_finish = (convert(begin, own, zone), convert(finish, own, zone)) if own else (begin, finish)
-            visible_end = shown_finish if shown_finish > as_datetime(shown_begin) else as_datetime(shown_begin) + timedelta(minutes=1)
-            if visible_end <= window_start or as_datetime(shown_begin) >= window_end:
-                continue
-            item = dict(event)
-            item["start"] = stamp(shown_begin)
-            item["end"] = stamp(shown_finish if isinstance(begin, datetime) else shown_finish.date())
-            item["key"] = f"{event['id']}@{stamp(begin)}"
-            if own:
-                item["zoneStart"], item["zoneEnd"] = stamp(begin), stamp(finish)
-            found.append(item)
+        try:
+            found += shown_between(as_shown(event), window_start, window_end, zone)
+        except Exception:          # whatever it is: one event, not all of them
+            continue
     found.sort(key=sort_key)
     return found
+
+
+def reaching(event, window_start, length):
+    """From when on an occurrence can reach into the window – no further back than for the MAX_GOING_ON that show."""
+    parts = rule_parts(event.get("rrule"))
+    interval = max(1, int(parts.get("INTERVAL", "1"))) if rule_readable(event.get("rrule")) else 1
+    enough = interval * 7 * (MAX_GOING_ON + len(event.get("exdates") or []) + 1)
+    try:
+        return window_start - min(length, timedelta(days=enough)) - timedelta(days=2)
+    except OverflowError:
+        return None
+
+
+def shown_between(event, window_start, window_end, zone):
+    """The occurrences of one event in the window (see occurrences)."""
+    found = []
+    first = parse(event["start"])
+    try:
+        length = max(as_datetime(parse(event["end"])) - as_datetime(first), timedelta(0))
+    except ValueError:
+        length = timedelta(0)
+    own = event_zone(event, zone)
+    # In another zone the local window is up to a day off: repeat a little further, filter after converting.
+    for begin in occurrence_starts(event, window_end + (timedelta(days=2) if own else timedelta(0)), reaching(event, window_start, length), zone):
+        finish = later(as_datetime(begin), length)
+        shown_begin, shown_finish = (convert(begin, own, zone), convert(finish, own, zone)) if own else (begin, finish)
+        visible_end = shown_finish if shown_finish > as_datetime(shown_begin) else as_datetime(shown_begin) + timedelta(minutes=1)
+        if visible_end <= window_start or as_datetime(shown_begin) >= window_end:
+            continue
+        item = dict(event)
+        item["start"] = stamp(shown_begin)
+        item["end"] = stamp(shown_finish if isinstance(begin, datetime) else shown_finish.date())
+        item["key"] = f"{event['id']}@{stamp(begin)}"
+        if own:
+            item["zoneStart"], item["zoneEnd"] = stamp(begin), stamp(finish)
+        found.append((as_datetime(shown_begin) < window_start, item))
+    going_on = [item for early, item in found if early]
+    return going_on[-MAX_GOING_ON:] + [item for early, item in found if not early]
 
 
 def sort_key(item):

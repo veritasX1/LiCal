@@ -10,5 +10,6 @@ class LiCalApp : Application() {
         super.onCreate()
         I18n.init(this)
         Settings.init(this)
+        Clock.look(this)
     }
 }

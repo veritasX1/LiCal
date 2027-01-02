@@ -1,5 +1,6 @@
 package io.github.veritasx1.lical
 
+import io.github.veritasx1.lical.i18n.tr
 import androidx.activity.compose.BackHandler
 import androidx.camera.core.CameraSelector
 import androidx.camera.core.ImageAnalysis
@@ -94,9 +95,9 @@ fun QrScanner(onResult: (String?) -> Unit) {
         Box(Modifier.align(Alignment.Center).size(240.dp).border(3.dp, Color.White, RoundedCornerShape(24.dp)))
         Column(Modifier.fillMaxWidth().windowInsetsPadding(WindowInsets.statusBars).padding(8.dp)) {
             Box(Modifier.fillMaxWidth()) {
-                BasicText("Abbrechen", style = style(17f, 600, Color.White), modifier = Modifier.align(Alignment.CenterEnd).clickable { finish(null) }.padding(10.dp))
+                BasicText(tr("Abbrechen"), style = style(17f, 600, Color.White), modifier = Modifier.align(Alignment.CenterEnd).clickable { finish(null) }.padding(10.dp))
             }
-            BasicText("Halte die Kamera auf den QR-Code des Termins.", style = style(15f, 400, Color.White).copy(textAlign = TextAlign.Center),
+            BasicText(tr("Halte die Kamera auf den QR-Code des Termins."), style = style(15f, 400, Color.White).copy(textAlign = TextAlign.Center),
                 modifier = Modifier.fillMaxWidth().padding(24.dp))
         }
     }

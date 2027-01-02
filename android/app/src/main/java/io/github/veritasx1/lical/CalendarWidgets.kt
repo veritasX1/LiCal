@@ -76,8 +76,6 @@ object WidgetArt {
         }
     }
 
-    private val STAMP = java.time.format.DateTimeFormatter.ofPattern("HH:mm")
-
     /** What is still to come: today's events not yet over (all-day ones included), then the next days. */
     fun upcoming(store: Store, now: LocalDateTime, days: Long = 7): List<Occurrence> =
         store.occurrences(now.toLocalDate(), now.toLocalDate().plusDays(days)).filter { item ->
@@ -96,7 +94,7 @@ object WidgetArt {
     private fun timeText(item: Occurrence): String {
         val (first, last) = Rules.daysCovered(item)
         return if (item.allDay || first != last) tr("ganztägig")
-            else "${Rules.parse(item.start).at.format(STAMP)}–${Rules.parse(item.end).at.format(STAMP)}"
+            else Clock.range(Rules.parse(item.start).at, Rules.parse(item.end).at)
     }
 
     /** One event like the iPhone widget: a colored bar, the title, the time below. Returns its height. */
@@ -269,6 +267,7 @@ object CalendarWidgets {
 
     /** Redraw every placed widget (and the date icon), then arrange the next refresh. */
     fun refresh(context: Context) {
+        Clock.look(context)
         val manager = AppWidgetManager.getInstance(context)
         var any = false
         for ((kind, type) in KINDS) {
@@ -358,7 +357,7 @@ object CalendarWidgets {
         val head = Dates.text(today, year = false)
         if (kind == WidgetArt.Kind.Month) return tr("LiCal, {head}", "head" to head)
         val next = WidgetArt.upcoming(store, now).take(3).joinToString("; ") { it.title }
-        return tr("LiCal, {head}. {if}", "head" to head, "if" to (if (next.isEmpty()) "Keine Termine" else next))
+        return tr("LiCal, {head}. {if}", "head" to head, "if" to (if (next.isEmpty()) tr("Keine Termine") else next))
     }
 
     /** DAVx⁵ changed the phone's calendars – also while LiCal is closed: Android starts this job then. */

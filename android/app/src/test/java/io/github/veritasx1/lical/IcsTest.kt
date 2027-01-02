@@ -14,7 +14,7 @@ import java.time.ZoneId
 /** Card b483dadf: Ics.kt writes and reads iCalendar exactly like ics.py – every case of
  *  shared/cases/ics.json (written by linux/tests/test_ics.py, for Berlin time). */
 @RunWith(RobolectricTestRunner::class)
-@Config(sdk = [34])
+@Config(sdk = [34], qualifiers = "de-rDE")
 @org.robolectric.annotation.GraphicsMode(org.robolectric.annotation.GraphicsMode.Mode.NATIVE)
 class IcsTest {
     private val berlin = ZoneId.of("Europe/Berlin")
@@ -32,6 +32,9 @@ class IcsTest {
                     val back = Ics.fromIcs(Ics.toIcs(event), berlin)!!
                     assertEquals(event.copy(id = "", calendar = ""), back)
                 }
+                "lost" -> assertEquals(case.getString("text"), case.getBoolean("result"), Ics.ruleLost(case.getString("text")))
+                "days_lost" -> assertEquals(case.getString("text"), case.getBoolean("result"), Ics.daysLost(case.getString("text"), berlin))
+                "count" -> assertEquals(case.getString("text"), case.getInt("result"), Ics.count(case.getString("text")))
                 "from" -> {
                     val got = Ics.fromIcs(case.getString("text"), berlin)
                     if (case.isNull("result")) assertEquals(null, got)

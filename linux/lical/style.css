@@ -28,6 +28,7 @@ window, .lical-content, .lical-toolbar {
   margin: 10px 18px 4px;
 }
 
+.lical-sidebar-hint { margin: 4px 18px 2px 18px; }
 .lical-sidebar-row {
   padding: 5px 10px;
   margin: 0 8px;
@@ -135,8 +136,6 @@ window, .lical-content, .lical-toolbar {
 .lical-search { border-radius: 999px; min-height: 30px; background-color: rgba(120, 120, 128, 0.12); box-shadow: none; }
 .lical-dark .lical-search { background-color: rgba(120, 120, 128, 0.24); }
 .lical-quick-entry { min-height: 32px; font-size: 14px; }
-.lical-sidebar-add { font-size: 12px; color: rgba(60, 60, 67, 0.6); padding: 2px 8px; }
-.lical-dark .lical-sidebar-add { color: rgba(235, 235, 245, 0.55); }
 
 /* Day view's right column (macOS 26). */
 .lical-day-details { background-color: #fbfbfc; }
@@ -151,3 +150,7 @@ window, .lical-content, .lical-toolbar {
 row.lical-help-entry image.expander-row-arrow { -gtk-icon-transform: rotate(-90deg); }
 row.lical-help-entry:checked image.expander-row-arrow { -gtk-icon-transform: none; }
 row.lical-help-entry:checked image.expander-row-arrow:not(:disabled) { color: inherit; opacity: var(--dim-opacity); }  /* geöffnet grau wie am Mac, nicht Akzentblau */
+
+/* The colours of a calendar (card e6f68286): buttons that look like the bare points, with a ring where the keyboard is. */
+button.lical-color, button.lical-color:hover, button.lical-color:checked { padding: 0; min-width: 20px; min-height: 20px; border-radius: 99px; background: none; box-shadow: none; }
+button.lical-color:focus-visible { outline: 2px solid #007aff; outline-offset: 1px; }

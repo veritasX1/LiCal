@@ -5,7 +5,7 @@ from datetime import date, datetime, timedelta
 
 from . import rules
 from .rules import as_datetime, parse, stamp
-from .i18n import _
+from .i18n import _, everywhere
 
 REPEATS = (
     (None, _("Nie")),
@@ -19,18 +19,24 @@ REPEATS = (
 
 # Absences (card 471febc2): key, label, and whether the person is away (not reachable as usual).
 ABSENCES = (
-    ("urlaub", "Urlaub", True),
-    ("krank", "Krank", True),
-    ("weiterbildung", "Weiterbildung", True),
-    ("freistellung", "Freistellung", True),
+    ("urlaub", _("Urlaub"), True),
+    ("krank", _("Krank"), True),
+    ("weiterbildung", _("Weiterbildung"), True),
+    ("freistellung", _("Freistellung"), True),
     ("abwesend", _("Abwesend"), True),
-    ("dienstreise", "Dienstreise", True),
+    ("dienstreise", _("Dienstreise"), True),
     ("anderer_ort", _("An einem anderen Ort tätig"), False),
     ("homeoffice", _("Im Homeoffice"), False),
     ("office", _("Im Office"), False),
-    ("anwesend", "Anwesend", False),
+    ("anwesend", _("Anwesend"), False),
 )
 ABSENCE_LABELS = {key: label for key, label, _away in ABSENCES}
+_ABSENCE_NAMES = ("Urlaub", "Krank", "Weiterbildung", "Freistellung", "Abwesend", "Dienstreise", "An einem anderen Ort tätig", "Im Homeoffice", "Im Office", "Anwesend")
+
+
+def is_default_title(title):
+    """No title of the person's own: empty, or what new_event gives – in any language of the app (cards bd82e0d3, 157269ec)."""
+    return not (title or "").strip() or title in everywhere("Neuer Termin")
 
 
 def set_absence(event, kind):
@@ -43,7 +49,7 @@ def set_absence(event, kind):
         return result
     result = set_all_day(result, True)
     result["absence"] = kind
-    if result.get("title", "") in ("", _("Neuer Termin")) or result.get("title") in ABSENCE_LABELS.values():
+    if is_default_title(result.get("title")) or any(result.get("title") in everywhere(name) for name in _ABSENCE_NAMES):
         result["title"] = ABSENCE_LABELS.get(kind, kind)
     return result
 
@@ -150,7 +156,55 @@ def repeat_label(rrule):
     for rule, label in REPEATS:
         if (rule or None) == (rrule or None):
             return label
-    return "Benutzerdefiniert"
+    return _("Benutzerdefiniert")
+
+
+def repeat_text(rrule, day, *zones):
+    """How often, in words – twin of Editing.repeatText: „Jede Woche am Freitag, bis 30. Juni 2027“. None: it does not repeat, or the rule
+    cannot be read. day: the day shown, None where it is not the rule's own (another time zone).
+    zones: where an end in UTC is meant, the first one that is known (rules.until_moment); none: its day as written."""
+    from . import theme
+    from .i18n import language
+    if not rrule or not rules.rule_readable(rrule):
+        return None
+    parts = rules.rule_parts(rrule)
+    frequency, count = parts.get("FREQ"), int(parts["COUNT"]) if "COUNT" in parts else None
+    if count == 1 or not frequency:
+        return None
+    n = max(1, int(parts.get("INTERVAL") or 1))
+    more = any(key.startswith("BY") and not (frequency == "WEEKLY" and key == "BYDAY") for key in parts)
+    if more and frequency in ("DAILY", "WEEKLY"):
+        return _("Wiederholter Termin")
+    at = None if more else day
+    if frequency == "DAILY":
+        often = _("Jeden Tag") if n == 1 else _("Alle {n} Tage", n=n)
+    elif frequency == "WEEKLY":
+        codes = ("MO", "TU", "WE", "TH", "FR", "SA", "SU")
+        chosen = sorted({codes.index(code[-2:]) for code in parts.get("BYDAY", "").split(",") if code[-2:] in codes})
+        names = [theme.WEEKDAYS_LONG[index] for index in (chosen or [at.weekday()])] if at else []
+        if language() == "fr":
+            names = [name.lower() for name in names]
+        days = _("{a} und {b}", a=(", le " if language() == "fr" else ", ").join(names[:-1]), b=names[-1]) if len(names) > 1 else "".join(names)
+        if not names:
+            often = _("Jede Woche") if n == 1 else _("Alle {n} Wochen", n=n)
+        elif len(names) == 7 and n == 1:
+            often = _("Jeden Tag")
+        else:
+            often = _("Jede Woche am {days}", days=days) if n == 1 else _("Alle {n} Wochen am {days}", n=n, days=days)
+    elif frequency == "MONTHLY":
+        if at is None:
+            often = _("Jeden Monat") if n == 1 else _("Alle {n} Monate", n=n)
+        else:
+            number = "1er" if at.day == 1 and language() == "fr" else at.day
+            often = _("Jeden Monat am {day}.", day=number) if n == 1 else _("Alle {n} Monate am {day}.", n=n, day=number)
+    elif at is None:
+        often = _("Jedes Jahr") if n == 1 else _("Alle {n} Jahre", n=n)
+    else:
+        often = _("Jedes Jahr am {date}", date=theme.day_month(at)) if n == 1 else _("Alle {n} Jahre am {date}", n=n, date=theme.day_month(at))
+    if "UNTIL" in parts:
+        moment = rules.until_moment(parts["UNTIL"], *zones)
+        return _("{rule}, bis {date}", rule=often, date=theme.date_text(moment.date() if moment else rules.until_day(parts["UNTIL"]), weekday=False))
+    return _("{rule}, {count}-mal", rule=often, count=count) if count else often
 
 
 def apply_to_series(series, occurrence_start, edited):
@@ -186,7 +240,7 @@ WEEKDAYS = ["MO", "TU", "WE", "TH", "FR", "SA", "SU"]
 
 
 def shift_byday(rule, days):
-    """A series moved to another weekday keeps its pattern (Richard 4d36ef6): BYDAY=MO moved a day later is BYDAY=TU.
+    """A series moved to another weekday keeps its pattern (4d36ef6): BYDAY=MO moved a day later is BYDAY=TU.
     A leading number (monthly „2MO“) stays."""
     if not rule or not days % 7:
         return rule
@@ -210,6 +264,34 @@ def detach_occurrence(series, occurrence_start, edited, new_id):
     return skip_occurrence(series, occurrence_start), single
 
 
+def end_series(series, occurrence_start):
+    """„Alle zukünftigen Termine löschen“ (card a56f0f39): the series ends the day before this occurrence, what was stays.
+    None: nothing would be left – the whole series goes."""
+    head, tail = split_series(series, occurrence_start, {**series, "start": occurrence_start}, "")
+    if tail is None:
+        return None
+    first, day = series["start"][:10], occurrence_start[:10]
+    return head if rules.occurrences([head], date.fromisoformat(first), date.fromisoformat(day), series.get("tz")) else None
+
+
+def change_repeat(series, occurrence_start, edited, new_id):
+    """Another repeat rule chosen at an occurrence (`edited` holds it; none: „Nie“, only this one stays): what was before stays
+    as it is, the new rule counts from here. Days deleted later stay deleted. Returns (head, tail) like split_series; the
+    tail is None when nothing was before it."""
+    rule = edited.get("rrule")
+    if rule and rule == series.get("rrule"):
+        return split_series(series, occurrence_start, edited, new_id)
+    head = end_series(series, occurrence_start) if series.get("rrule") else None
+    fresh = {key: value for key, value in edited.items() if key not in ("rrule", "exdates")}
+    fresh["id"] = new_id if head else series["id"]
+    if rule:
+        fresh["rrule"] = rule
+        exdates = [day for day in series.get("exdates") or [] if day >= occurrence_start[:10] and day != fresh["start"][:10]]
+        if exdates:
+            fresh["exdates"] = exdates
+    return (head, fresh) if head else (fresh, None)
+
+
 def split_series(series, occurrence_start, edited, new_id):
     """„Alle zukünftigen Termine“: the series ends the day before this occurrence, a new series with the edits starts at
     it (its exceptions from that day on go with it; a COUNT is shared out). From the first occurrence on it is simply the
@@ -224,7 +306,7 @@ def split_series(series, occurrence_start, edited, new_id):
     tail_parts = parts
     if count is not None:
         bare = {**series, "exdates": []}
-        # Counted in the series' own zone – the day boundary is there (Richard 4d36ef6).
+        # Counted in the series' own zone – the day boundary is there (4d36ef6).
         done = len(rules.occurrences([bare], date.fromisoformat(series["start"][:10]), date.fromisoformat(day), series.get("tz")))
         tail_parts = [f"COUNT={max(1, count - done)}" if part.startswith("COUNT=") else part for part in parts]
     exdates = series.get("exdates") or []

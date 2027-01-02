@@ -10,6 +10,7 @@ gi.require_version("Adw", "1")
 from gi.repository import Adw, Gio, GLib, Graphene, Gtk
 
 from . import ics
+from .i18n import _
 from .qrcodegen import DataTooLongError, QrCode
 
 
@@ -52,7 +53,7 @@ class QrView(Gtk.Widget):
 
 def shared_event(series, with_notes):
     """What goes into the code: title, time, place, repetition – the notes only on request."""
-    event = {key: series[key] for key in ("title", "allDay", "start", "end", "location", "rrule", "tz") if series.get(key)}
+    event = {key: series[key] for key in ("title", "allDay", "start", "end", "location", "rrule", "exdates", "tz") if series.get(key)}
     event["allDay"] = bool(series.get("allDay"))
     if with_notes and series.get("notes"):
         event["notes"] = series["notes"]
@@ -61,7 +62,7 @@ def shared_event(series, with_notes):
 
 def show_qr(window, series):
     """A sheet with the event's QR code (like Apple's share sheets: title, code, one switch)."""
-    dialog = Adw.Dialog(title="Als QR-Code teilen", content_width=340)
+    dialog = Adw.Dialog(title=_("Als QR-Code teilen"), content_width=340)
     header = Adw.HeaderBar(show_end_title_buttons=True)
     box = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_start=24, margin_end=24, margin_top=6, margin_bottom=24)
     title = Gtk.Label(label=series.get("title", ""), css_classes=["title-3"], wrap=True, justify=Gtk.Justification.CENTER)
@@ -71,25 +72,25 @@ def show_qr(window, series):
     hint = Gtk.Label(wrap=True, justify=Gtk.Justification.CENTER, css_classes=["dim-label", "caption"], max_width_chars=36)
     box.append(hint)
     notes_row = Gtk.Box(spacing=12, margin_top=6)
-    notes_row.append(Gtk.Label(label="Notizen mitgeben", hexpand=True, xalign=0))
+    notes_row.append(Gtk.Label(label=_("Notizen mitgeben"), hexpand=True, xalign=0))
     notes = Gtk.Switch(active=False, valign=Gtk.Align.CENTER, sensitive=bool(series.get("notes")))
     notes_row.append(notes)
     box.append(notes_row)
-    save = Gtk.Button(label="Als Datei sichern …", css_classes=["flat"], halign=Gtk.Align.CENTER)
+    save = Gtk.Button(label=_("Als Datei sichern …"), css_classes=["flat"], halign=Gtk.Align.CENTER)
     box.append(save)
 
     def refresh(*_args):
         text = ics.to_ics(shared_event(series, notes.get_active()))
         dialog.text = text
         if code.set_text(text):
-            hint.set_label("Mit der Kamera eines anderen Telefons scannen – nur dieser Termin ist im Code.")
+            hint.set_label(_("Mit der Kamera eines anderen Telefons scannen – nur dieser Termin ist im Code."))
         else:
-            hint.set_label("Zu viel Text für einen QR-Code. Ohne Notizen teilen oder als Datei sichern.")
+            hint.set_label(_("Zu viel Text für einen QR-Code. Ohne Notizen teilen oder als Datei sichern."))
     notes.connect("notify::active", refresh)
     refresh()
 
     def save_file(_button):
-        chooser = Gtk.FileDialog(initial_name=f"{series.get('title') or 'Termin'}.ics")
+        chooser = Gtk.FileDialog(initial_name=f"{series.get('title') or _('Termin')}.ics")
 
         def done(source, result):
             try:

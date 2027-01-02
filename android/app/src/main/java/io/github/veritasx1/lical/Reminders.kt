@@ -67,7 +67,7 @@ object Reminders {
     private fun channel(context: Context): NotificationManager {
         val manager = context.getSystemService(NotificationManager::class.java)
         if (manager.getNotificationChannel(CHANNEL) == null) {
-            manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Hinweise zu Terminen"), NotificationManager.IMPORTANCE_HIGH).apply {
+            manager.createNotificationChannel(NotificationChannel(CHANNEL, tr("Erinnerungen an Termine"), NotificationManager.IMPORTANCE_HIGH).apply {
                 description = tr("Erinnerungen vor Terminen in LiCal")
                 lockscreenVisibility = Notification.VISIBILITY_PRIVATE
             })
@@ -86,7 +86,7 @@ object Reminders {
         val notification = Notification.Builder(context, CHANNEL)
             .setSmallIcon(R.drawable.ic_notification)
             .setContentTitle(alert.title.ifEmpty { tr("Termin") })
-            .setContentText(Alerts.text(alert, now))
+            .setContentText(Alerts.text(alert, now.also { Clock.look(context) }))
             .setCategory(Notification.CATEGORY_EVENT)
             .setVisibility(Notification.VISIBILITY_PRIVATE)
             .setPublicVersion(hidden)

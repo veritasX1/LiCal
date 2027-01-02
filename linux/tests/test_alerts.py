@@ -42,8 +42,8 @@ def build():
 
 
 def main():
-    assert alerts.label(15, False) == "15 Minuten vorher" and alerts.label(-540, True) == "Am Tag des Ereignisses (9:00)"
-    assert alerts.label(1020, True) == "1 Tag vorher (7:00)" and alerts.label(-480, True) == "Am Tag des Ereignisses (8:00)"
+    assert alerts.label(15, False) == "15 Minuten vorher" and alerts.label(-540, True) == "Am Tag des Termins (9:00)"
+    assert alerts.label(1020, True) == "1 Tag vorher (7:00)" and alerts.label(-480, True) == "Am Tag des Termins (8:00)"
     assert alerts.label(180, False) == "3 Stunden vorher" and alerts.label(None, False) == "Ohne"
     found = alerts.due(EVENTS, datetime(2026, 10, 4), datetime(2026, 10, 20))
     at = [(a["title"], a["at"]) for a in found]
@@ -63,7 +63,7 @@ def main():
     if "--update" in sys.argv or not CASES_FILE.exists():
         CASES_FILE.write_text(json.dumps(cases, ensure_ascii=False, indent=1) + "\n")
     assert json.loads(CASES_FILE.read_text()) == json.loads(json.dumps(cases)), "shared/cases/alerts.json veraltet (--update)"
-    print(f"ok – Hinweise vor Terminen ({len(cases)} Zwillingsfälle)")
+    print(f"ok – Erinnerungen vor Terminen ({len(cases)} Zwillingsfälle)")
 
 
 if __name__ == "__main__":

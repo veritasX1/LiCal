@@ -1,5 +1,7 @@
 package io.github.veritasx1.lical
 
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
@@ -8,6 +10,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.test.performTextReplacement
 import com.github.takahirom.roborazzi.captureRoboImage
 import org.junit.Assert.assertEquals
@@ -27,7 +31,7 @@ import java.time.LocalDate
  *  written to the file. Pictures with -Pshots=<folder>. */
 @RunWith(RobolectricTestRunner::class)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
-@Config(sdk = [34], qualifiers = "w393dp-h852dp-xxhdpi")
+@Config(sdk = [34], qualifiers = "de-rDE-w393dp-h852dp-xxhdpi")
 class EditorFlowTest {
     @get:Rule val compose = createComposeRule()
     private val out = System.getProperty("lical.shots")
@@ -91,6 +95,66 @@ class EditorFlowTest {
         assertTrue(store.occurrences(day, day.plusDays(1)).isEmpty() && store.occurrences(day.plusDays(1), day.plusDays(2)).size == 1)
     }
 
+    /** Card 8d907273: the minutes turned after the hour brought the old hour back. With 12 hours there is a third wheel (ab8fe819). */
+    @Test
+    fun wheelsOneAfterTheOther() = turning(false)
+    @Test
+    fun wheelsWithTwelveHours() = turning(true)
+
+    private fun turning(twelve: Boolean) {
+        Clock.set(twelve)
+        try {
+            val store = Store(File.createTempFile("lical", ".json").apply { delete() })
+            compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = LocalDate.now().plusDays(2)) }
+            compose.onNodeWithContentDescription("Neuer Termin").performClick()
+            compose.onNodeWithContentDescription("Titel").performTextReplacement("Zahnarzt")
+            compose.onNodeWithContentDescription(if (twelve) "Beginn Uhrzeit 9:00\u00A0AM" else "Beginn Uhrzeit 09:00").performClick(); compose.waitForIdle()
+            compose.onAllNodesWithTag("rad", useUnmergedTree = true).assertCountEquals(if (twelve) 3 else 2)
+            fun turn(index: Int, lines: Int) {
+                compose.onAllNodesWithTag("rad", useUnmergedTree = true)[index].performTouchInput {
+                    down(center); repeat(20) { moveBy(androidx.compose.ui.geometry.Offset(0f, -lines * 36.dp.toPx() / 20 - if (it == 0) viewConfiguration.touchSlop * lines.compareTo(0) else 0f)) }
+                    advanceEventTime(400); up() }
+                compose.waitForIdle()
+            }
+            turn(0, 2); turn(1, 2); if (twelve) turn(2, 1)
+            shot(if (twelve) "rad-12" else "rad-24")
+            compose.onNodeWithText("Hinzufügen").performClick(); compose.waitForIdle()
+            assertEquals(if (twelve) "23:10" else "11:10", store.events.single().start.substringAfter('T'))
+        } finally { Clock.set(false) }
+    }
+
+    /** Another rule chosen at the second occurrence: it is taken, from there on; what was before stays. */
+    @Test
+    fun anotherRuleFromHereOn() = ruleChanged("Alle 2 Wochen", listOf(0, 1, 5))
+    @Test
+    fun neverLeavesOnlyThisOne() = ruleChanged("Nie", listOf(0, 1))
+
+    private fun ruleChanged(choice: String, expected: List<Int>) {
+        val day = LocalDate.now().plusDays(2)
+        fun week(n: Int) = day.plusDays(7L * n).toString()
+        val series = Event(id = "kurs", calendar = "privat", title = "Kurs", allDay = false, start = "${day}T10:00", end = "${day}T11:00",
+            rrule = "FREQ=WEEKLY", exdates = listOf(week(3)))
+        val store = Store(null).apply { events.add(series) }
+        fun days() = store.occurrences(day, day.plusDays(36)).filter { it.event.title == "Kurs" }.map { it.start.take(10) }
+        assertEquals(listOf(0, 1, 2, 4, 5).map(::week), days())
+        compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day.plusDays(7)) }
+        compose.onAllNodesWithText("Kurs").onFirst().performClick()
+        compose.onNodeWithText("Bearbeiten").performClick()
+        fun choose(to: String) {
+            compose.onNodeWithText("Wiederholen").performScrollTo().performClick(); compose.waitForIdle()
+            compose.onAllNodesWithText(to).onLast().performClick(); compose.waitForIdle()
+        }
+        choose(choice)
+        choose("Wöchentlich")   // back to what it was: nothing to save
+        compose.onNodeWithText("Fertig").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Dieser Termin wiederholt sich.").assertDoesNotExist()
+        choose(choice)
+        compose.onNodeWithText("Fertig").performClick(); compose.waitForIdle()
+        compose.onNodeWithText("Nur diesen Termin sichern").assertDoesNotExist()
+        compose.onNodeWithText("Alle zukünftigen Termine sichern").performClick(); compose.waitForIdle()
+        assertEquals(expected.map(::week), days())
+    }
+
     @Test
     fun absenceWithDeputy() {
         val store = Store(null)
@@ -120,10 +184,10 @@ class EditorFlowTest {
         compose.setContent { LiCalApp(store, dark = false, start = Screen.Day, startDay = day) }
         compose.onNodeWithContentDescription("Neuer Termin").performClick()
         compose.onNodeWithContentDescription("Titel").performTextReplacement("Zahnarzt")
-        compose.onNodeWithText("Zweiter Hinweis").assertDoesNotExist()  // only once there is a first
-        compose.onNodeWithText("Hinweis").performScrollTo().performClick()
+        compose.onNodeWithText("Zweite Erinnerung").assertDoesNotExist()  // only once there is a first
+        compose.onNodeWithText("Erinnerung").performScrollTo().performClick()
         compose.onNodeWithText("15 Minuten vorher").performScrollTo().performClick()
-        compose.onNodeWithText("Zweiter Hinweis").performScrollTo().performClick()
+        compose.onNodeWithText("Zweite Erinnerung").performScrollTo().performClick()
         compose.onNodeWithText("1 Tag vorher").performScrollTo().performClick()
         shot("blatt-hinweise")
         compose.onNodeWithText("Hinzufügen").performClick()

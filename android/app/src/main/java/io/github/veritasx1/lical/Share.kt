@@ -1,5 +1,6 @@
 package io.github.veritasx1.lical
 
+import io.github.veritasx1.lical.i18n.tr
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -42,7 +43,7 @@ import com.google.zxing.qrcode.decoder.ErrorCorrectionLevel
 /** What goes into the code (card b483dadf): title, time, place, repetition – the notes only on
  *  request; never the calendar, the absence, the deputy or the id (privacy first). */
 fun sharedEvent(series: Event, withNotes: Boolean) = Event(id = "", calendar = "", title = series.title, allDay = series.allDay,
-    start = series.start, end = series.end, location = series.location, notes = if (withNotes) series.notes else "", rrule = series.rrule, tz = series.tz)
+    start = series.start, end = series.end, location = series.location, notes = if (withNotes) series.notes else "", rrule = series.rrule, exdates = series.exdates, tz = series.tz)
 
 /** The code's modules, or null when the text is too long for one QR code. */
 fun qrMatrix(text: String): BitMatrix? = try {
@@ -67,14 +68,14 @@ fun QrShareSheet(series: Event, onClose: () -> Unit) {
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp)).background(sheet).clickable(enabled = false) {}
             .windowInsetsPadding(WindowInsets.navigationBars).padding(16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
             Box(Modifier.fillMaxWidth()) {
-                BasicText("Als QR-Code teilen", style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center), modifier = Modifier.align(Alignment.Center))
-                BasicText("Fertig", style = style(17f, 600, colors.red), modifier = Modifier.align(Alignment.CenterEnd).clickable(onClick = onClose).padding(6.dp))
+                BasicText(tr("Als QR-Code teilen"), style = style(17f, 600, colors.label).copy(textAlign = TextAlign.Center), modifier = Modifier.align(Alignment.Center))
+                BasicText(tr("Fertig"), style = style(17f, 600, colors.red), modifier = Modifier.align(Alignment.CenterEnd).clickable(onClick = onClose).padding(6.dp))
             }
             Spacer(Modifier.height(14.dp))
             BasicText(series.title, style = style(22f, 700, colors.label).copy(textAlign = TextAlign.Center))
             Spacer(Modifier.height(14.dp))
             if (matrix != null) {
-                Canvas(Modifier.size(260.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).semantics { contentDescription = "QR-Code des Termins" }) {
+                Canvas(Modifier.size(260.dp).clip(RoundedCornerShape(12.dp)).background(Color.White).semantics { contentDescription = tr("QR-Code des Termins") }) {
                     val module = size.width / matrix.width
                     for (y in 0 until matrix.height) for (x in 0 until matrix.width) {
                         if (matrix[x, y]) drawRect(Color.Black, Offset(x * module, y * module), Size(module + 0.5f, module + 0.5f))
@@ -82,13 +83,13 @@ fun QrShareSheet(series: Event, onClose: () -> Unit) {
                 }
             }
             Spacer(Modifier.height(12.dp))
-            BasicText(if (matrix != null) "Mit der Kamera eines anderen Telefons scannen – nur dieser Termin ist im Code."
-                else "Zu viel Text für einen QR-Code. Ohne Notizen teilen.",
+            BasicText(if (matrix != null) tr("Mit der Kamera eines anderen Telefons scannen – nur dieser Termin ist im Code.")
+                else tr("Zu viel Text für einen QR-Code. Ohne Notizen teilen."),
                 style = style(13f, 400, colors.secondary).copy(textAlign = TextAlign.Center), modifier = Modifier.padding(horizontal = 24.dp))
             Spacer(Modifier.height(16.dp))
             Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(16.dp)).background(card).padding(horizontal = 14.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically) {
-                BasicText("Notizen mitgeben", style = style(17f, 400, if (series.notes.isEmpty()) colors.tertiary else colors.label), modifier = Modifier.weight(1f))
+                BasicText(tr("Notizen mitgeben"), style = style(17f, 400, if (series.notes.isEmpty()) colors.tertiary else colors.label), modifier = Modifier.weight(1f))
                 IosSwitch(withNotes) { if (series.notes.isNotEmpty()) withNotes = it }
             }
             Spacer(Modifier.height(8.dp))

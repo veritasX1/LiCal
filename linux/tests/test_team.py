@@ -36,7 +36,7 @@ EVENTS = [
 
 
 def ops_scenario():
-    """Olaf's phone and laptop write in his stream; the laptop changes e1 later, the phone deletes e3."""
+    """Otto's phone and laptop write in one stream; the laptop changes e1 later, the phone deletes e3."""
     phone = team.Stream("s-otto", OTTO.public, KEY)
     laptop = team.Stream("s-otto", OTTO.public, KEY)
     ops = [phone.put(OTTO, "phone", EVENTS[0], "details", nonce(1)), phone.put(OTTO, "phone", EVENTS[1], "busy", nonce(2)),
@@ -79,7 +79,18 @@ def build():
     tampered = dict(ops[1], box=dict(ops[1]["box"], c=crypto.b64(bytes([crypto.unb64(ops[1]["box"]["c"])[0] ^ 1]) + crypto.unb64(ops[1]["box"]["c"])[1:])))
     moved = dict(ops[2], seq=7)  # signature no longer matches its place
     cases.append({"kind": "refused", "owner": OTTO.public, "key": KEY.hex(), "stream": "s-otto", "ops": [forged, tampered, moved]})
+    # Signed by the member, but no event (card f4d478a9): taken by nobody, nothing breaks.
+    good = {"id": "x", "title": "Belegt", "allDay": False, "start": "2026-10-07T10:00", "end": "2026-10-07T11:00"}
+    odd = [{"kind": "put", "event": event} for event in (None, "x", [], {}, {**good, "id": 7}, {**good, "title": None}, {**good, "title": 7}, {**good, "start": "gestern"},
+           {**good, "start": None}, {**good, "end": []}, {**good, "rrule": 7}, {**good, "exdates": "x"}, {**good, "exdates": [None]}, {**good, "alerts": ["x"]},
+           {**good, "tz": {}}, {**good, "allDay": "ja"})] + [{"kind": "put"}, {"kind": "delete"}, {"kind": "delete", "id": 7}, {"kind": "anders", "id": "x"}, [], 7]
+    cases.append({"kind": "refused", "owner": OTTO.public, "key": KEY.hex(), "stream": "s-otto", "ops": [signed_raw(change, seq) for seq, change in enumerate(odd, 1)]})
     return cases
+
+
+def signed_raw(change, seq):
+    op = {"device": "phone", "seq": seq, "clock": seq, "box": crypto.seal_text(KEY, json.dumps(change), team.aad("s-otto", "phone", seq), nonce(100 + seq))}
+    return {**op, "sig": OTTO.sign(team.signed_bytes("s-otto", op))}
 
 
 def main():
@@ -111,8 +122,11 @@ def main():
         raise AssertionError("Eve could write")
     except crypto.CryptoError:
         pass
-    for bad in build()[-1]["ops"]:
-        assert not stream.receive(bad), bad
+    for case in build()[-2:]:
+        for bad in case["ops"]:
+            assert not stream.receive(bad), bad
+    assert stream.receive(signed_raw({"kind": "delete", "id": "x"}, 1)) and stream.state() == []
+    stream = team.Stream("s-otto", OTTO.public, KEY)
     assert stream.state() == [] and stream.heads() == {}
     stranger = team.Stream("s-otto", OTTO.public, hashlib.sha256(b"other key").digest())
     assert not any(stranger.receive(op) for op in ops)

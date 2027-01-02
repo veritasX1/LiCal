@@ -4,6 +4,7 @@ import io.github.veritasx1.lical.i18n.tr
 
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,7 +23,9 @@ data class HolidaySettings(val name: String = "Feiertage", val color: String = "
 /** Calendars and events on this phone: one JSON file in the app's private folder, the same format as
  *  on Ubuntu (docs/DATA.md). Never in a cloud backup (res/xml/no_backup.xml). */
 /** [file]: the old plain name (kalender.json); the calendar itself is sealed next to it as kalender.lical (card 401b90b4). */
-class Store(private val file: File?, private val device: DeviceCalendars? = null, private val sealer: Sealer = Sealer.system()) {
+class Store(private val file: File?, private val device: DeviceCalendars? = null, private val sealer: Sealer = Sealer.system(),
+            /** Puts bytes into a file and onto the disk (tests let it fail). */
+            private val through: (File, ByteArray) -> Unit = Saved::through) {
     var calendars = DEFAULT_CALENDARS.toMutableList()
         private set
     var events = mutableListOf<Event>()
@@ -37,15 +40,37 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     var unreadable = false
         private set
 
+    /** The last changes are only in memory, and why (card a9fc3cdf): the app says so and tries again. */
+    var notSaved by mutableStateOf<NotSaved?>(null)
+        private set
+
+    /** The newest file is damaged, the version before it is shown: when that one was written. Until the next save. */
+    var older by mutableStateOf<LocalDateTime?>(null)
+        private set
+
+    /** What the phone's own calendar did not take – nothing was changed then (card 9cf62132). Said until [refusalSeen]. */
+    enum class Refused { Saving, Deleting }
+    var refused by mutableStateOf<Refused?>(null)
+        private set
+    fun refusalSeen() { refused = null }
+
+    /** What may only happen once the change is on the disk (a phone calendar's event moved into LiCal leaves there). */
+    private val afterSaving = mutableListOf<() -> Unit>()
+
     init {
         val sealed = file?.let { Sealer.sealedFile(it) }
-        val text = when {
-            sealed != null && sealed.exists() -> runCatching { sealer.open(sealed.readBytes()).decodeToString() }.getOrElse { unreadable = true; null }
-            file != null && file.exists() -> file.readText()
-            else -> null
+        val before = sealed?.let { Saved.before(it) }
+        fun read(from: File?) = from?.takeIf { it.exists() }?.let { runCatching { JSONObject(sealer.open(it.readBytes()).decodeToString()) }.getOrNull() }
+        val read = when {
+            sealed?.exists() == true || before?.exists() == true -> read(sealed) ?: read(before)?.also {
+                older = LocalDateTime.ofInstant(java.time.Instant.ofEpochMilli(before!!.lastModified()), java.time.ZoneId.systemDefault())
+            }
+            file?.exists() == true -> runCatching { JSONObject(file!!.readText()) }.getOrNull()
+            else -> JSONObject()
         }
-        if (text != null) runCatching {
-            val data = JSONObject(text)
+        if (read == null) unreadable = true
+        if (read != null) runCatching {
+            val data: JSONObject = read
             data.optJSONArray("calendars")?.let { array -> calendars = (0 until array.length()).map { calendarFrom(array.getJSONObject(it)) }.toMutableList() }
             data.optJSONArray("events")?.let { array -> events = (0 until array.length()).map { eventFrom(array.getJSONObject(it)) }.toMutableList() }
             data.optJSONObject("holidays")?.let { json ->
@@ -54,10 +79,10 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
             }
         }.onFailure { unreadable = true }
         // A calendar from before: sealed now, the plain file wiped. A plain file next to a readable sealed one (cut off
-        // between the two steps, Richard): wiped as well.
+        // between the two steps): wiped as well.
         if (!unreadable && file != null && file.exists()) {
-            if (sealed?.exists() == false) write()
-            Sealer.wipe(file)
+            if (sealed?.exists() == false) keep()
+            if (notSaved == null) Sealer.wipe(file)
         }
     }
 
@@ -88,8 +113,8 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
     /** LiCal's own calendars, then the phone's – for the list and for colors. */
     fun allCalendars(): List<CalendarInfo> = calendars + deviceCalendars.map(::deviceInfo)
 
-    /** Calendars an event can be put into (the phone's read-only ones – holidays – not). */
-    fun writableCalendars(): List<CalendarInfo> = calendars + deviceCalendars.filter { it.writable && device?.writable() == true }.map(::deviceInfo)
+    /** Calendars an event can be put into (the phone's read-only ones – holidays – not; LiCal's own not while its file cannot be opened, card 29608144). */
+    fun writableCalendars(): List<CalendarInfo> = (if (unreadable) emptyList() else calendars) + deviceCalendars.filter { it.writable && device?.writable() == true }.map(::deviceInfo)
 
     /** A phone calendar of holidays is shown (Google's "Feiertage in Deutschland" …)? */
     private fun phoneHolidaysShown() = deviceCalendars.any { calendar ->
@@ -98,7 +123,7 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
 
     fun holidaysShown() = holidays.visible && (holidays.chosen || !phoneHolidaysShown())
 
-    // The stored default name was written in the language of that day – show it in today's (Michelle 16e05d3c)
+    // The stored default name was written in the language of that day – show it in today's (16e05d3c)
     fun holidayInfo() = CalendarInfo(Holidays.CALENDAR, if (holidays.name == "Feiertage") tr("Feiertage") else holidays.name, holidays.color, holidaysShown())
 
     fun setHolidays(settings: HolidaySettings) {
@@ -139,6 +164,9 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
             (Rules.occurrences(listOf(event), today, today.plusDays(3 * 365L)).firstOrNull()
                 ?: Rules.occurrences(listOf(event), Rules.parse(event.start).date, today).lastOrNull())?.let { hits.add(it) }
         }
+        // The computed holidays: each once, at its next date (they come every year, so nothing is past).
+        if (holidaysShown()) Holidays.events(today, today.plusYears(1).minusDays(1), holidays.state).filter { matches(it) }.distinctBy { it.title }
+            .forEach { hits.addAll(Rules.occurrences(listOf(it), today, today.plusYears(1))) }
         val phone = deviceCalendars.filter { DEVICE + it.id !in Settings.hiddenDevice }.map { it.id }.toSet()
         if (phone.isNotEmpty() && device != null) {
             val found = device.occurrences(today.minusYears(2), today.plusYears(3), phone).filter { matches(it.event) }.groupBy { it.event.id }
@@ -152,39 +180,49 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
         save()
     }
 
-    /** Add or replace an event (same id). */
     /** Add or replace an event – in LiCal's file or, for a phone calendar, in Android's calendar store
-     *  (moving between the two deletes it on the old side). */
-    fun put(event: Event): Event {
+     *  (moving between the two deletes it on the old side). Null: it could not be taken over, everything is as it was. */
+    fun put(event: Event): Event? {
         val wasPhone = event.id.startsWith(DEVICE)
         val toPhone = event.calendar.startsWith(DEVICE)
+        if (unreadable && !toPhone) return null          // it could not be kept: everything stays where it is
         if (toPhone && device != null) {
+            val id = device.save(if (wasPhone) event else event.copy(id = "new")) ?: run { refused = Refused.Saving; refreshDevice(); return null }          // its calendar may be gone
             if (!wasPhone) events = events.filter { it.id != event.id }.toMutableList()
-            val id = device.save(if (wasPhone) event else event.copy(id = "new"))
             if (!wasPhone) save() else revision++
             return event.copy(id = id)
         }
-        if (wasPhone) device?.delete(event.id)
+        if (wasPhone) { val was = event(event.id); afterSaving.add { device?.delete(event.id, was) } }          // changed there in the meantime: it stays
         val own = if (wasPhone) event.copy(id = java.util.UUID.randomUUID().toString().replace("-", "")) else event
         events = (events.filter { it.id != own.id } + own).toMutableList()
         save()
         return own
     }
 
-    fun delete(id: String) {
+    /** A series cut in two: first the new part, then the shortened one – if the phone takes only one of them, both stay as they were. */
+    fun put(head: Event, tail: Event?): Pair<Event, Event?>? {
+        val added = tail?.let { put(it) ?: return null }
+        val kept = put(head) ?: run { added?.let { delete(it.id) }; refused = Refused.Saving; return null }
+        return kept to added
+    }
+
+    /** False: it is still there. */
+    fun delete(id: String): Boolean {
         if (id.startsWith(DEVICE)) {
-            device?.delete(id)
+            val done = runCatching { device?.delete(id) }.isSuccess
+            if (!done) refused = Refused.Deleting
             revision++
-            return
+            return done
         }
         events = events.filter { it.id != id }.toMutableList()
         save()
+        return true
     }
 
     fun event(id: String): Event? =
         if (id.startsWith(DEVICE)) id.removePrefix(DEVICE).toLongOrNull()?.let { device?.event(it) } else events.firstOrNull { it.id == id }
 
-    // ---- own calendars (Olaf 07.10.: „Kalender hinzufügen“ like Apple – name, color, not shared; twin of store.py) ----
+    // ---- own calendars („Kalender hinzufügen“ like Apple – name, color, not shared; twin of store.py) ----
 
     fun addCalendar(name: String, color: String): CalendarInfo {
         val calendar = CalendarInfo(java.util.UUID.randomUUID().toString().replace("-", ""), name.trim(), color)
@@ -223,8 +261,27 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
 
     fun save() {
         revision++
-        write()
+        if (keep()) onSaved?.invoke()
+    }
+
+    /** Once more what could not be saved; true when it is on the disk now. */
+    fun tryAgain(): Boolean {
+        if (notSaved == null) return true
+        if (!keep()) return false
+        file?.takeIf { it.exists() }?.let { Sealer.wipe(it) }
+        revision++
         onSaved?.invoke()
+        return true
+    }
+
+    private fun keep(): Boolean = try {
+        write()
+        notSaved = null
+        if (!unreadable) afterSaving.removeAll { runCatching(it).isSuccess }          // what fails is done with the next save
+        true
+    } catch (error: Exception) {
+        notSaved = Saved.why(error)
+        false
     }
 
     private fun write() {
@@ -236,10 +293,8 @@ class Store(private val file: File?, private val device: DeviceCalendars? = null
             .put("holidays", JSONObject().put("name", holidays.name).put("color", holidays.color).put("visible", holidays.visible)
                 .put("state", holidays.state).put("chosen", holidays.chosen))
             .put("events", JSONArray(events.map(::eventJson)))
-        target.parentFile?.mkdirs()
-        val temporary = File(target.parentFile, target.name + ".tmp")
-        temporary.writeBytes(sealer.seal(data.toString(1).toByteArray()))
-        temporary.renameTo(target)
+        Saved.write(target, sealer.seal(data.toString(1).toByteArray()), damaged = older != null, put = through)
+        older = null
     }
 
     companion object {

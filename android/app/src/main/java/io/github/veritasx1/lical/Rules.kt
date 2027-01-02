@@ -46,6 +46,9 @@ data class Moment(val at: LocalDateTime, val hasTime: Boolean) : Comparable<Mome
 object Rules {
     private val WEEKDAYS = listOf("MO", "TU", "WE", "TH", "FR", "SA", "SU")
     private const val MAX_OCCURRENCES = 5000
+    /** Of one series, at the same time: its occurrences may last longer than the time between them. */
+    private const val MAX_GOING_ON = 20
+    private val LAST_MOMENT = LocalDateTime.of(9999, 12, 31, 23, 59)
     private val DATE = DateTimeFormatter.ofPattern("yyyy-MM-dd")
     private val DATE_TIME = DateTimeFormatter.ofPattern("yyyy-MM-dd'T'HH:mm")
 
@@ -79,29 +82,66 @@ object Rules {
 
     // ---- repetition (a subset of iCalendar RRULE) ----
 
-    private fun ruleParts(rrule: String?): Map<String, String> =
+    internal fun ruleParts(rrule: String?): Map<String, String> =
         (rrule ?: "").split(";").filter { '=' in it }.associate { item ->
             val (key, value) = item.split("=", limit = 2)
             key.trim().uppercase() to value.trim().uppercase()
         }
 
-    fun occurrenceStarts(event: Event, until: LocalDateTime): List<Moment> {
+    /** Whether a rule says something LiCal can count with. One that does not (from somebody's file) counts as none: the
+     *  event shows once, and never takes the others with it (card f4d478a9). */
+    fun ruleReadable(rrule: String?): Boolean {
+        if (rrule.isNullOrBlank()) return true
+        val parts = ruleParts(rrule)
+        if (parts["FREQ"] !in FREQUENCIES) return false
+        if (listOf("INTERVAL", "COUNT").any { key -> parts[key]?.matches(NUMBER) == false }) return false
+        if (parts["COUNT"]?.toInt() == 0) return false
+        val until = parts["UNTIL"] ?: return true
+        return until.matches(UNTIL) && runCatching { untilDay(until) }.isSuccess
+    }
+
+    private val FREQUENCIES = setOf("DAILY", "WEEKLY", "MONTHLY", "YEARLY")
+    private val NUMBER = Regex("[0-9]{1,9}")
+    private val UNTIL = Regex("[0-9]{8}(T.*)?")
+
+    fun untilDay(text: String): LocalDate {
+        val year = text.substring(0, 4).toInt()
+        require(year > 0)
+        return LocalDate.of(year, text.substring(4, 6).toInt(), text.substring(6, 8).toInt())
+    }
+
+    /** The last moment a series may begin at, in `zone` (card b3f5f654): an end in UTC („…T215959Z“) is a moment and read there,
+     *  any other end is its whole day. Twin of rules.until_moment. */
+    fun lastMoment(text: String, zone: java.time.ZoneId?): LocalDateTime = zone?.takeIf { text.endsWith("Z") }?.let {
+        runCatching { LocalDateTime.parse(text.dropLast(1), java.time.format.DateTimeFormatter.ofPattern("yyyyMMdd'T'HHmmss"))
+            .atZone(java.time.ZoneOffset.UTC).withZoneSameInstant(it).toLocalDateTime() }.getOrNull()
+    } ?: untilDay(text).atTime(23, 59, 59)
+
+    /** The zone an end in UTC is read in: the event's own, else `zone`; null for all-day events, which end on a date. */
+    fun endZone(event: Event, zone: String = localZone()): java.time.ZoneId? = if (event.allDay) null else
+        event.tz?.let { runCatching { java.time.ZoneId.of(it) }.getOrNull() } ?: runCatching { java.time.ZoneId.of(zone) }.getOrNull()
+
+    /** Those before `since` may be left out: a long series is not counted through from its first day (card 6e5f0f06). */
+    fun occurrenceStarts(event: Event, until: LocalDateTime, since: LocalDateTime? = null, zone: String = localZone()): List<Moment> {
         val first = parse(event.start)
         val parts = ruleParts(event.rrule)
         val frequency = parts["FREQ"]
         val excluded = event.exdates.toSet()
-        if (frequency !in setOf("DAILY", "WEEKLY", "MONTHLY", "YEARLY"))
+        if (frequency !in FREQUENCIES || !ruleReadable(event.rrule))
             return if (first.at < until && stamp(first).take(10) !in excluded) listOf(first) else emptyList()
-        val interval = maxOf(1, parts["INTERVAL"]?.toIntOrNull() ?: 1)
-        val count = parts["COUNT"]?.takeIf { it.isNotEmpty() && it.all(Char::isDigit) }?.toInt()
-        val untilText = parts["UNTIL"] ?: ""
-        val last = if (untilText.length >= 8) LocalDate.of(untilText.substring(0, 4).toInt(), untilText.substring(4, 6).toInt(), untilText.substring(6, 8).toInt()) else null
+        val interval = maxOf(1, parts["INTERVAL"]?.toInt() ?: 1)
+        val count = parts["COUNT"]?.toInt()
+        val last = parts["UNTIL"]?.let { lastMoment(it, endZone(event, zone)) }
         val weekdays = (parts["BYDAY"] ?: "").split(",").map { it.takeLast(2) }.filter { it in WEEKDAYS }.map { WEEKDAYS.indexOf(it) }.sorted()
         val result = mutableListOf<Moment>()
-        var produced = 0
+        val skipped = if (since != null && (frequency == "DAILY" || frequency == "WEEKLY"))
+            maxOf(0L, Math.floorDiv(ChronoUnit.DAYS.between(first.at, since), interval * (if (frequency == "WEEKLY") 7L else 1L))) else 0L
+        var produced = skipped
+        if (skipped > 0 && frequency == "WEEKLY" && weekdays.isNotEmpty())          // the first week only from its first day on
+            produced = weekdays.count { it >= first.date.dayOfWeek.value - 1 } + (skipped - 1) * weekdays.size
         val candidates = sequence {
-            var step = 0L
-            while (true) {
+            var step = skipped
+            try { while (true) {
                 when (frequency) {
                     "DAILY" -> yield(Moment(first.at.plusDays(step * interval), first.hasTime))
                     "WEEKLY" -> {
@@ -122,11 +162,11 @@ object Rules {
                     }
                 }
                 step++
-                if (step > MAX_OCCURRENCES * 4L) break
-            }
+                if (step - skipped > MAX_OCCURRENCES * 4L) break
+            } } catch (_: java.time.DateTimeException) { }          // past the last year there is
         }
         for (candidate in candidates) {
-            if (candidate.at >= until || (last != null && candidate.date > last)) break
+            if (candidate.at >= until || (last != null && candidate.at > last)) break
             produced++
             if (count != null && produced > count) break
             if (stamp(candidate).take(10) !in excluded) result.add(candidate)
@@ -160,29 +200,44 @@ object Rules {
     }
 
     /** All occurrences overlapping [start, end), sorted like on Ubuntu. An event in another zone is
-     *  repeated there and shown in `zone`; its own times stay in zoneStart/zoneEnd. */
+     *  repeated there and shown in `zone`; its own times stay in zoneStart/zoneEnd. An event that cannot be read is
+     *  left out alone – the others show all the same (card f4d478a9). */
     fun occurrences(events: List<Event>, start: LocalDate, end: LocalDate, zone: String = localZone()): List<Occurrence> {
         val windowStart = start.atStartOfDay()
         val windowEnd = end.atStartOfDay()
         val found = mutableListOf<Occurrence>()
-        for (event in events) {
-            val first = parse(event.start)
-            var length = ChronoUnit.MINUTES.between(first.at, parse(event.end).at)
-            if (length < 0) length = 0
-            val own = eventZone(event, zone)
-            for (begin in occurrenceStarts(event, if (own != null) windowEnd.plusDays(2) else windowEnd)) {
-                val finish = begin.at.plusMinutes(length)
-                val shownBegin = if (own != null) convert(begin.at, own, zone) else begin.at
-                val shownFinish = if (own != null) convert(finish, own, zone) else finish
-                val visibleEnd = if (shownFinish > shownBegin) shownFinish else shownBegin.plusMinutes(1)
-                if (visibleEnd <= windowStart || shownBegin >= windowEnd) continue
-                val startText = stamp(Moment(shownBegin, begin.hasTime))
-                val endText = if (begin.hasTime) stamp(Moment(shownFinish, true)) else stamp(shownFinish.toLocalDate())
-                found.add(Occurrence(event, startText, endText, "${event.id}@${stamp(begin)}",
-                    if (own != null) stamp(begin) else null, if (own != null) stamp(Moment(finish, true)) else null))
-            }
-        }
+        for (event in events) try {
+            found += shownBetween(event, windowStart, windowEnd, zone)
+        } catch (_: RuntimeException) { }
         return found.sortedWith(ORDER)
+    }
+
+    /** From when on an occurrence can reach into the window – no further back than for the MAX_GOING_ON that show. */
+    private fun reaching(event: Event, windowStart: LocalDateTime, minutes: Long): LocalDateTime {
+        val interval = if (ruleReadable(event.rrule)) maxOf(1, ruleParts(event.rrule)["INTERVAL"]?.toInt() ?: 1) else 1
+        val enough = interval * 7L * (MAX_GOING_ON + event.exdates.size + 1) * 24 * 60
+        return windowStart.minusMinutes(minOf(minutes, enough)).minusDays(2)
+    }
+
+    /** The occurrences of one event in the window (see occurrences). */
+    private fun shownBetween(event: Event, windowStart: LocalDateTime, windowEnd: LocalDateTime, zone: String): List<Occurrence> {
+        val goingOn = mutableListOf<Occurrence>()
+        val found = mutableListOf<Occurrence>()
+        val first = parse(event.start)
+        val length = runCatching { ChronoUnit.MINUTES.between(first.at, parse(event.end).at) }.getOrDefault(0).coerceAtLeast(0)
+        val own = eventZone(event, zone)
+        for (begin in occurrenceStarts(event, if (own != null) windowEnd.plusDays(2) else windowEnd, reaching(event, windowStart, length), zone)) {
+            val finish = minOf(begin.at.plusMinutes(length), LAST_MOMENT)
+            val shownBegin = minOf(if (own != null) convert(begin.at, own, zone) else begin.at, LAST_MOMENT)
+            val shownFinish = minOf(if (own != null) convert(finish, own, zone) else finish, LAST_MOMENT)
+            val visibleEnd = if (shownFinish > shownBegin) shownFinish else shownBegin.plusMinutes(1)
+            if (visibleEnd <= windowStart || shownBegin >= windowEnd) continue
+            val startText = stamp(Moment(shownBegin, begin.hasTime))
+            val endText = if (begin.hasTime) stamp(Moment(shownFinish, true)) else stamp(shownFinish.toLocalDate())
+            (if (shownBegin < windowStart) goingOn else found).add(Occurrence(event, startText, endText, "${event.id}@${stamp(begin)}",
+                if (own != null) stamp(begin) else null, if (own != null) stamp(Moment(finish, true)) else null))
+        }
+        return goingOn.takeLast(MAX_GOING_ON) + found
     }
 
     /** Earlier first, all-day before timed, longer all-day before shorter, then by title. */

@@ -178,7 +178,7 @@ private fun LicensesScreen(onClose: () -> Unit) {
         val texts = data.getJSONObject("texts")
         val app = data.getJSONObject("app")
         Group(null) { NavRow("LiCal – GPL-3.0", app.optString("copyright")) { showing = "LiCal – GPL-3.0" to texts.optString(app.getString("text")) } }
-        BasicText(tr("LiCal ist freie Software: Sie dürfen es unter den Bedingungen der GNU General Public License, Version 3 oder später, weitergeben und verändern."),
+        BasicText(tr("LiCal ist freie Software: Du darfst es unter den Bedingungen der GNU General Public License, Version 3 oder später, weitergeben und verändern."),
             style = style(13f, 400, colors.secondary), modifier = Modifier.padding(start = 32.dp, end = 32.dp, top = 8.dp))
         val libs = data.getJSONArray("android")
         Group(tr("Mitgelieferte Bibliotheken")) {

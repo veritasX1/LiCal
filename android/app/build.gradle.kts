@@ -1,4 +1,5 @@
 import java.util.Properties
+import org.gradle.api.artifacts.component.ModuleComponentIdentifier
 
 plugins {
     id("com.android.application")
@@ -20,8 +21,8 @@ android {
         applicationId = "io.github.veritasx1.lical"
         minSdk = 26
         targetSdk = 35
-        versionCode = 4
-        versionName = "0.1.3"
+        versionCode = 20
+        versionName = "0.2.2"
     }
 
     signingConfigs {
@@ -36,22 +37,26 @@ android {
     }
 
     buildTypes {
-        // A test build next to Olaf's everyday calendar, never in place of it (Michelle 08.10.): own package and name.
+        // A test build next to the everyday calendar, never in place of it: own package and name.
         debug {
             applicationIdSuffix = ".debug"
             versionNameSuffix = "-debug"
-            manifestPlaceholders["appLabel"] = "LiCal Test"
+            manifestPlaceholders["appLabel"] = "Test LiCal"
         }
         release {
             manifestPlaceholders["appLabel"] = "LiCal"
-            // -Pprobe: the release build as its own package next to Olaf's LiCal, for a smoke test with R8 first
-            if (project.hasProperty("probe")) { applicationIdSuffix = ".probe"; manifestPlaceholders["appLabel"] = "LiCal Probe" }
+            // -Pprobe: the release build as its own package next to the installed LiCal, for a smoke test with R8 first
+            if (project.hasProperty("probe")) { applicationIdSuffix = ".probe"; manifestPlaceholders["appLabel"] = "Test LiCal Probe" }
             signingConfig = if (keystoreProperties.isNotEmpty()) signingConfigs.getByName("release") else signingConfigs.getByName("debug")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
         }
     }
+
+    // Karte 68be1961: graues Symbol mit Band „TEST“ (src/testfassung, erzeugt von testfassung.py) für alles, was neben der echten App liegt
+    sourceSets.getByName("debug").res.srcDir("src/testfassung/res")
+    if (project.hasProperty("probe")) sourceSets.getByName("release").res.srcDir("src/testfassung/res")
 
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
@@ -68,6 +73,14 @@ android {
             // Tests check the German texts (the source language) – regardless of the computer's locale.
             it.systemProperty("lical.language", (project.findProperty("lang") as String?) ?: "de")
             it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+            // What is really in the release package, for the licence test (card ed855d9c)
+            it.systemProperty("lical.lizenzen", rootProject.file("../shared/lizenzen/lizenzen.json").canonicalPath)
+            it.jvmArgumentProviders.add(CommandLineArgumentProvider {
+                val packed = configurations.getByName("releaseRuntimeClasspath").incoming
+                    .artifactView { attributes { attribute(Attribute.of("artifactType", String::class.java), "android-classes-jar") } }
+                    .artifacts.artifacts.map { a -> a.id.componentIdentifier }.filterIsInstance<ModuleComponentIdentifier>()
+                listOf("-Dlical.bestandteile=" + packed.map { c -> "${c.group}:${c.module}:${c.version}" }.distinct().sorted().joinToString(","))
+            })
             it.systemProperty("lical.cases", rootProject.file("../shared/cases").absolutePath)
             // Pictures: ./gradlew testDebugUnitTest --tests '*ShotTest*' -Pshots=/folder
             (project.findProperty("shots") as String?)?.let { folder -> it.systemProperty("lical.shots", folder) }

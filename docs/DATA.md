@@ -13,6 +13,8 @@ Termin: `{"id", "calendar", "title", "allDay": bool, "start", "end", "location"?
 - `alerts`: bis zu zwei Hinweise in Minuten vor Beginn (0 = zum Zeitpunkt). Ganztägig ab Mitternacht des ersten
   Tags gezählt: −540 = am Tag um 9:00, 900 = 1 Tag vorher um 9:00. Termine aus Handy-Kalendern (`dev:`) behalten
   ihre Hinweise in Androids Kalenderspeicher.
-- Termin als QR-Code: iCalendar (VEVENT) ohne id, Kalender, Abwesenheit, Vertretung; Notizen nur auf Wunsch.
+- Datei: `kalender.lical`, verschlüsselt. Daneben liegt die Fassung davor (`kalender.vorige.lical`). Lässt sich die neueste nicht lesen,
+  öffnet LiCal die davor, sagt es und legt die beschädigte beim nächsten Sichern als `kalender.beschaedigt-….lical` beiseite.
+- Termin als QR-Code: iCalendar (VEVENT) ohne id, Kalender, Abwesenheit, Vertretung; Notizen nur auf Wunsch. Gestrichene Tage einer Serie gehen als EXDATE mit.
 - `tz`: Zeitzone eines Termins mit Uhrzeit (IANA, z. B. `America/New_York`); `start`/`end` sind dann Uhrzeiten dort.
   Wiederholungen laufen in dieser Zone (Sommerzeit dort), angezeigt wird in der Ortszeit. Ohne `tz`: schwebend (Ortszeit).
